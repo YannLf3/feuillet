@@ -120,7 +120,10 @@ const V = {
     document.title = `${page} — Feuillet`;
     qs('#auth-title').textContent = title;
     qs('#auth-intro').textContent = intro;
-    qs('#auth-tabs').hidden = !['login', 'signup'].includes(mode);
+    const hasTabs = ['login', 'signup'].includes(mode);
+    qs('#auth-tabs').hidden = !hasTabs;
+    // Sans onglets (mot de passe oublié), le panneau est nommé par le titre de la page
+    qs('#auth-panel').setAttribute('aria-labelledby', hasTabs ? `tab-${mode}` : 'auth-title');
     qsa('[data-panel]', V.root).map((panel) => Object.assign(panel, { hidden: panel.dataset.panel !== mode }));
     qsa('[role="tab"]', V.root).map((tab) => {
       const selected = tab.dataset.mode === mode;

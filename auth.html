@@ -14,12 +14,13 @@
       <h1 class="text-display" id="auth-title">Bienvenue sur Feuillet</h1>
       <p class="text-muted" id="auth-intro">Retrouvez vos auteurs et votre carnet.</p>
       <div class="tabs tabs--even" id="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
-        <button type="button" class="tabs__tab" role="tab" id="tab-login" data-mode="login" aria-controls="login" aria-selected="true">Connexion</button>
-        <button type="button" class="tabs__tab" role="tab" id="tab-signup" data-mode="signup" aria-controls="signup" aria-selected="false" tabindex="-1">Inscription</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-login" data-mode="login" aria-controls="auth-panel" aria-selected="true">Connexion</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-signup" data-mode="signup" aria-controls="auth-panel" aria-selected="false" tabindex="-1">Inscription</button>
       </div>
       <p class="message" id="auth-message" role="status"></p>
 
-      <form class="flex flex-col items-start gap-6" id="login" data-panel="login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+      <div id="auth-panel" role="tabpanel" aria-labelledby="tab-login">
+      <form class="flex flex-col items-start gap-6" id="login" data-panel="login" novalidate>
         <div class="field w-full">
           <label class="field__label" for="login-email">Adresse e-mail</label>
           <input class="field__input" type="email" id="login-email" name="email" required autocomplete="email" placeholder="vous@exemple.fr" aria-describedby="login-email-help login-email-error">
@@ -42,7 +43,7 @@
         </div>
       </form>
 
-      <form class="flex flex-col items-start gap-6" id="signup" data-panel="signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+      <form class="flex flex-col items-start gap-6" id="signup" data-panel="signup" novalidate hidden>
         <div class="field w-full">
           <label class="field__label" for="signup-email">Adresse e-mail</label>
           <input class="field__input" type="email" id="signup-email" name="email" required autocomplete="email" placeholder="vous@exemple.fr" aria-describedby="signup-email-help signup-email-error">
@@ -97,6 +98,7 @@
         <button type="button" class="button" data-reveal="recovery-password" aria-pressed="false">Afficher le mot de passe</button>
         <button type="submit" class="button button--primary button--wide">Changer le mot de passe</button>
       </form>
+      </div>
     </section>
 
     <aside class="flex flex-col gap-10 lg:order-first" aria-label="Pourquoi Feuillet">
