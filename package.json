@@ -1,0 +1,38 @@
+{
+  "name": "feuillet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plateforme d'écriture minimaliste : un carnet public par personne, sans publicité ni pistage.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/markdown": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "jsdom": "^31.3.0",
+    "netlify-cli": "^27.33.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

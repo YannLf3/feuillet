@@ -1,0 +1,43 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[dev]
+  framework = "vite"
+  targetPort = 5173
+  port = 8888
+
+# Réécritures (statut 200) : l'URL affichée ne change pas, le fichier servi si.
+[[redirects]]
+  from = "/p/:pseudo/:slug"
+  to = "/p.html"
+  status = 200
+
+[[redirects]]
+  from = "/u/:pseudo"
+  to = "/u.html"
+  status = 200
+
+# Chaque directive est justifiée dans docs/19-exploitation.md.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: https://luzzaltoyzamdhgqdomn.supabase.co; connect-src 'self' https://luzzaltoyzamdhgqdomn.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+# Les fichiers de build portent une empreinte dans leur nom : ils ne changent jamais.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Le service worker doit toujours être revérifié, sinon une version fautive resterait en place.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
