@@ -1,6 +1,7 @@
 import { qs, qsa } from '../lib/dom.js';
+import { auth, getSessionUser } from '../lib/auth.js';
+import { db } from '../lib/db.js';
 import { clearArticles } from '../lib/offline.js';
-import { getSessionUser, supabase } from '../lib/supabase.js';
 import { loginUrl, profileUrl } from '../lib/url.js';
 import { notice } from './notice.js';
 import { theme } from './theme.js';
@@ -8,29 +9,24 @@ import { theme } from './theme.js';
 /** Modèle : la session et le pseudo du membre connecté. */
 const M = {
   user: null,
+  /** Compte créé, mais pseudo pas encore choisi. */
+  needsProfile: false,
 
   /**
    * Lit la session locale puis le pseudo. Une seule requête par page.
    * @returns {Promise<void>}
    */
   async load() {
-    M.user = await getSessionUser();
+    M.user = getSessionUser();
     if (!M.user) return;
-    const { data } = await supabase.from('profiles').select('username').eq('id', M.user.id).maybeSingle();
-    // Hors ligne, le pseudo d'inscription suffit pour un lien
-    M.user.username = data?.username ?? M.user.user_metadata.username ?? '';
-  },
-
-  /**
-   * Prévient quand la connexion change, y compris depuis un autre onglet.
-   * @param {(event: string, userId: string|null) => void} listener - Fonction prévenue.
-   * @returns {void}
-   */
-  onChange(listener) {
-    supabase.auth.onAuthStateChange((event, session) => {
-      // Sorti de la pile de l'appel : supabase-js tient un verrou pendant cette fonction
-      setTimeout(() => listener(event, session?.user.id ?? null), 0);
-    });
+    const { data, error } = await db.from('profiles').select('username').eq('id', M.user.id).maybeSingle();
+    // La requête a pu révéler une session fermée ailleurs
+    M.user = getSessionUser();
+    // Hors ligne, le dernier pseudo connu suffit pour un lien
+    if (!M.user || error) return;
+    M.user.username = data?.username ?? '';
+    auth.rememberUsername(M.user.username);
+    M.needsProfile = !data;
   },
 };
 
@@ -75,23 +71,34 @@ const C = {
     C.registerServiceWorker();
     await M.load();
     V.render(M.user);
-    M.onChange(C.handleAuthChange);
+    auth.onChange(C.handleAuthChange);
+    C.requireProfile();
     return M.user;
   },
 
   /**
    * Met l'en-tête à jour sans rechargement.
-   * @param {string} event - Événement de supabase-js.
    * @param {string|null} userId - Utilisateur désormais connecté.
    * @returns {Promise<void>}
    */
-  async handleAuthChange(event, userId) {
-    if (event === 'SIGNED_OUT') await clearArticles();
+  async handleAuthChange(userId) {
+    if (!userId) await clearArticles();
     if (userId === (M.user?.id ?? null)) return;
     await M.load();
     V.render(M.user);
+    C.requireProfile();
     // Les pages affichent des données propres à la personne : elles se relisent elles-mêmes
     document.dispatchEvent(new CustomEvent('feuillet:session', { detail: M.user }));
+  },
+
+  /**
+   * Sans pseudo, aucun carnet : la personne termine d'abord son inscription.
+   * @returns {void}
+   */
+  requireProfile() {
+    if (M.user && M.needsProfile && location.pathname !== '/auth.html') {
+      location.replace(`${loginUrl(location)}&mode=profile`);
+    }
   },
 
   /**

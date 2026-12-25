@@ -1,3 +1,7 @@
+import { readAsVisitor } from '../server/neon.mjs';
+
+/** Mieux vaut un aperçu absent qu'une page lente ; la base a tout de même le temps de se réveiller. */
+const MAX_WAIT = 2500;
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /**
@@ -9,7 +13,7 @@ const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ENTI
 
 /**
  * Lit p.html sur le déploiement en cours. Le cookie sert seulement à franchir la protection
- * des déploiements d'essai de Vercel ; en production, le site n'en pose aucun.
+ * des déploiements d'essai de Vercel ; p.html, page statique, l'ignore.
  * @param {string} origin - Origine du site.
  * @param {string|null} cookie - Cookies de la requête.
  * @returns {Promise<string>} HTML de la page.
@@ -29,18 +33,11 @@ const readPage = async (origin, cookie) => {
 const readPost = async (username, slug) => {
   if (!/^[a-z0-9_]{3,24}$/.test(username) || !/^[a-z0-9-]{1,160}$/.test(slug)) return null;
   try {
-    const url = new URL('/rest/v1/posts', process.env.VITE_SUPABASE_URL);
-    url.search = new URLSearchParams({
+    const [post = null] = await readAsVisitor('posts', {
       select: 'title,excerpt,author:profiles!posts_author_id_fkey!inner(username,display_name)',
       'author.username': `eq.${username}`, slug: `eq.${slug}`, status: 'eq.published', limit: '1',
-    });
-    const response = await fetch(url, {
-      headers: { apikey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-      // Mieux vaut un aperçu absent qu'une page lente
-      signal: AbortSignal.timeout(1500),
-    });
-    if (!response.ok) throw new Error(`posts : ${response.status}`);
-    return (await response.json())[0] ?? null;
+    }, MAX_WAIT);
+    return post;
   } catch (error) {
     console.error('post', error);
     return null;

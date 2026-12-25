@@ -65,9 +65,9 @@ export const loginUrl = ({ pathname, search }) =>
   `/auth.html?next=${encodeURIComponent(pathname + search)}`;
 
 /**
- * URL publique d'un avatar du bucket « avatars ».
+ * URL publique d'un avatar, relayée par vercel.json vers le bucket « avatars ».
  * @param {string|null} path - Chemin enregistré dans profiles.avatar_url.
  * @returns {string} URL, ou chaîne vide s'il n'y a pas d'image.
  */
 export const avatarUrl = (path) =>
-  (path ? `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/avatars/${path}` : '');
+  (path ? `/avatars/${path}` : '');

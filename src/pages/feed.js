@@ -6,7 +6,7 @@ import { fill, qs, qsa, readTemplate, setBusy } from '../lib/dom.js';
 import { unwrap } from '../lib/errors.js';
 import { debounce } from '../lib/format.js';
 import { CARD_FIELDS, fetchPage } from '../lib/posts.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl, postUrl, profileUrl } from '../lib/url.js';
 
 /** Modèle : sources du fil, recherche, sujets, découverte. */
@@ -67,12 +67,12 @@ const M = {
    */
   source() {
     const { query, topic, tab } = M;
-    if (query) return (offset) => fetchPage(supabase.rpc('search_posts', { q: query }).select(CARD_FIELDS), offset);
+    if (query) return (offset) => fetchPage(db.rpc('search_posts', { q: query }).select(CARD_FIELDS), offset);
     const { table, order } = M.TABS[tab];
     return (offset) => {
       // !inner : le filtre porte sur les articles, pas seulement sur leurs sujets
       const fields = topic ? `${CARD_FIELDS}, filter:post_topics!inner(topic_slug)` : CARD_FIELDS;
-      const base = supabase.from(table).select(fields).eq('status', 'published');
+      const base = db.from(table).select(fields).eq('status', 'published');
       const filtered = topic ? base.eq('filter.topic_slug', topic) : base;
       return fetchPage(order.reduce((sorted, column) => sorted.order(column, { ascending: false }), filtered), offset);
     };
@@ -84,8 +84,8 @@ const M = {
    */
   async loadTopics() {
     const [topics, favorites] = await Promise.all([
-      supabase.from('topics').select('slug, label').order('position').then(unwrap),
-      M.user ? supabase.from('favorite_topics').select('topic_slug').then(unwrap) : [],
+      db.from('topics').select('slug, label').order('position').then(unwrap),
+      M.user ? db.from('favorite_topics').select('topic_slug').then(unwrap) : [],
     ]);
     const chosen = new Set(favorites.map((row) => row.topic_slug));
     M.topics = topics.map((topic) => ({ ...topic, checked: chosen.has(topic.slug) }));
@@ -96,14 +96,14 @@ const M = {
    * @param {string[]} slugs - Sujets cochés.
    * @returns {Promise<void>}
    */
-  async saveTopics(slugs) { unwrap(await supabase.rpc('set_favorite_topics', { slugs })); },
+  async saveTopics(slugs) { unwrap(await db.rpc('set_favorite_topics', { slugs })); },
 
   /**
    * Tire un article publié au hasard.
    * @returns {Promise<object|null>} Article, ou null si Feuillet est encore vide.
    */
   async discover() {
-    const post = unwrap(await supabase.rpc('random_post', { except_post: M.discovered }).select(CARD_FIELDS).maybeSingle());
+    const post = unwrap(await db.rpc('random_post', { except_post: M.discovered }).select(CARD_FIELDS).maybeSingle());
     M.discovered = post?.id ?? M.discovered;
     return post;
   },

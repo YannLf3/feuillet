@@ -1,6 +1,6 @@
 import { qs, setBusy } from '../lib/dom.js';
 import { translateError } from '../lib/errors.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl } from '../lib/url.js';
 import { notice } from './notice.js';
 
@@ -14,7 +14,7 @@ const M = {
    * @returns {Promise<void>}
    */
   async send(formData) {
-    const { error } = await supabase.from('reports').insert({
+    const { error } = await db.from('reports').insert({
       ...M.target,
       reason: formData.get('reason'),
       details: formData.get('details').trim() || null,

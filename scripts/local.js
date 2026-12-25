@@ -1,11 +1,12 @@
-// Site complet en local, sans Supabase ni Vercel : npm run local, puis http://localhost:8888
+// Site complet en local, sans Neon ni Vercel : npm run local, puis http://localhost:8888
 // Sert le build avec les en-têtes de vercel.json (CSP comprise), les réécritures et les fonctions.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
+import { neonConfig } from '@neondatabase/serverless';
 import { build } from 'vite';
-import { createFakeSupabase } from './fake-supabase.js';
+import { createFakeNeon } from './fake-neon.js';
 import { seed } from './seed.js';
 
 const PORT = Number(process.env.PORT ?? 8888);
@@ -19,27 +20,47 @@ const TYPES = {
 };
 
 // Valeurs sans pouvoir : elles n'ouvrent que la base en mémoire de ce processus
-process.env.VITE_SUPABASE_URL = ORIGIN;
-process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_local';
-process.env.SUPABASE_SECRET_KEY = 'sb_secret_local';
+Object.assign(process.env, {
+  NEON_AUTH_BASE_URL: `${ORIGIN}/neondb/auth`,
+  NEON_DATA_API_URL: `${ORIGIN}/neondb/rest/v1`,
+  NEON_STORAGE_ENDPOINT: ORIGIN,
+  NEON_STORAGE_REGION: 'local',
+  NEON_STORAGE_KEY_ID: 'local',
+  NEON_STORAGE_SECRET: 'local',
+  DATABASE_URL: 'postgresql://local:local@localhost/neondb',
+});
+neonConfig.fetchEndpoint = `${ORIGIN}/sql`;
 
 await build({ root: ROOT, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true } });
-const supabase = await createFakeSupabase(process.env.SUPABASE_SECRET_KEY);
-await seed(supabase);
+const neon = await createFakeNeon(ORIGIN);
+await seed(neon);
 
-const [account, rss, post] = (await Promise.all([
+const [account, avatar, rss, post] = (await Promise.all([
   import('../api/account.mjs'),
+  import('../api/avatar.mjs'),
   import('../api/rss.mjs'),
   import('../api/post.mjs'),
 ])).map((module) => module.default);
 
-const { headers: rules } = JSON.parse(await readFile(join(ROOT, 'vercel.json'), 'utf8'));
+const { headers: rules, rewrites } = JSON.parse(await readFile(join(ROOT, 'vercel.json'), 'utf8'));
 const headers = Object.fromEntries(rules.find(({ source }) => source === '/(.*)').headers
   .map(({ key, value }) => [key, value])
   // Sur localhost, HSTS forcerait le navigateur à passer en HTTPS
   .filter(([key]) => key !== 'Strict-Transport-Security'));
 
-/** Applique les réécritures de vercel.json. */
+/** Réécritures de vercel.json vers Neon : « /api/auth/ » → « /neondb/auth/ », servi ici par la doublure. */
+const proxies = rewrites.filter(({ destination }) => destination.startsWith('https://'))
+  .map(({ source, destination }) => [source, new URL(destination).pathname].map((path) => path.replace(':path*', '')));
+
+/** Adresse chez Neon, ou l'adresse d'origine si elle n'est pas relayée. */
+const toNeon = (address) => {
+  const url = new URL(address);
+  const [source, target] = proxies.find(([prefix]) => url.pathname.startsWith(prefix)) ?? ['', ''];
+  url.pathname = url.pathname.replace(source, target);
+  return url;
+};
+
+/** Page servie pour une adresse, d'après vercel.json. */
 const rewrite = (pathname) => {
   if (/^\/u\/[^/]+$/.test(pathname)) return '/u.html';
   return pathname === '/' ? '/index.html' : pathname;
@@ -60,9 +81,10 @@ const serveStatic = async (pathname) => {
 const route = async (request) => {
   const { pathname } = new URL(request.url);
   if (pathname === '/api/account') return account.fetch(request);
+  if (pathname === '/api/avatar') return avatar.fetch(request);
   if (pathname === '/rss.xml') return rss.fetch(request);
-  const fromSupabase = await supabase.handle(request);
-  if (fromSupabase) return fromSupabase;
+  const fromNeon = await neon.handle(new Request(toNeon(request.url), request));
+  if (fromNeon) return fromNeon;
   if (/^\/p\/[^/]+\/[^/]+$/.test(pathname)) return post.fetch(request);
   return serveStatic(pathname);
 };
@@ -80,8 +102,10 @@ createServer(async (incoming, outgoing) => {
   // Vercel compresse les textes : sans cela, les mesures de performance locales seraient faussées
   const compress = /text|javascript|json|xml/.test(response.headers.get('Content-Type') ?? '')
     && incoming.headers['accept-encoding']?.includes('gzip');
+  // Une réponse peut poser plusieurs cookies : les réunir en un seul en-tête les casserait
+  const cookies = response.headers.getSetCookie();
   outgoing.writeHead(response.status, {
-    ...headers, ...Object.fromEntries(response.headers), ...(compress && { 'Content-Encoding': 'gzip' }),
+    ...headers, ...Object.fromEntries(response.headers), ...(cookies.length && { 'Set-Cookie': cookies }), ...(compress && { 'Content-Encoding': 'gzip' }),
   });
   outgoing.end(compress ? gzipSync(body) : body);
 }).listen(PORT, 'localhost', () => console.log(`Feuillet en local : ${ORIGIN}`));

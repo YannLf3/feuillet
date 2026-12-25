@@ -11,7 +11,7 @@ import { formatDate, timeAgo } from '../lib/format.js';
 import { renderMarkdown } from '../lib/markdown.js';
 import { readArticle, saveArticle } from '../lib/offline.js';
 import { fetchLikedIds } from '../lib/posts.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl, parsePostPath, profileUrl } from '../lib/url.js';
 
 const DAY = 86_400_000;
@@ -34,14 +34,14 @@ const M = {
   async load(pathname) {
     const path = parsePostPath(pathname);
     if (!path) return null;
-    // Sans réseau, supabase-js retente plusieurs secondes : la copie locale s'affiche tout de suite
+    // Sans réseau, inutile d'attendre un échec : la copie locale s'affiche tout de suite
     if (!navigator.onLine) {
       M.post = await readArticle(path.username, path.slug);
       M.isOffline = Boolean(M.post);
       if (M.post) return M.post;
     }
     try {
-      M.post = unwrap(await supabase.from('posts')
+      M.post = unwrap(await db.from('posts')
         .select(`id, title, excerpt, body, slug, status, published_at, updated_at, likes_count, comments_count, reading_minutes,
           author:profiles!posts_author_id_fkey!inner(id, username, display_name, bio, avatar_url),
           topics:post_topics(position, topic:topics(slug, label))`)
@@ -72,8 +72,8 @@ const M = {
     if (!M.user || M.isOffline) return;
     const [likedIds, bookmark, profile] = await Promise.all([
       fetchLikedIds([M.post.id]),
-      supabase.from('bookmarks').select('post_id').eq('post_id', M.post.id).maybeSingle().then(unwrap),
-      supabase.from('profiles').select('role').eq('id', M.user.id).maybeSingle().then(unwrap),
+      db.from('bookmarks').select('post_id').eq('post_id', M.post.id).maybeSingle().then(unwrap),
+      db.from('profiles').select('role').eq('id', M.user.id).maybeSingle().then(unwrap),
     ]);
     M.liked = likedIds.has(M.post.id);
     M.bookmarked = Boolean(bookmark);
@@ -87,7 +87,7 @@ const M = {
   async recordRead() {
     const key = `feuillet-read-${M.post.id}`;
     if (M.isOffline || M.post.status !== 'published' || sessionStorage.getItem(key)) return;
-    const { error } = await supabase.rpc('record_read', { target_post: M.post.id });
+    const { error } = await db.rpc('record_read', { target_post: M.post.id });
     if (!error) sessionStorage.setItem(key, '1');
   },
 
@@ -96,7 +96,7 @@ const M = {
    * @returns {Promise<boolean>} Nouvel état.
    */
   async toggleBookmark() {
-    const table = supabase.from('bookmarks');
+    const table = db.from('bookmarks');
     const { error } = M.bookmarked
       ? await table.delete().eq('post_id', M.post.id)
       : await table.insert({ post_id: M.post.id });

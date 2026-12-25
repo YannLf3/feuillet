@@ -7,7 +7,7 @@ import { fill, qs, qsa, readTemplate } from '../lib/dom.js';
 import { translateError, unwrap } from '../lib/errors.js';
 import { formatDate, formatMonth, ofName, plural, timeAgo } from '../lib/format.js';
 import { CARD_FIELDS, fetchPage } from '../lib/posts.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { parseProfilePath, postUrl } from '../lib/url.js';
 
 /** Article lié à un favori ou à une lecture. */
@@ -26,7 +26,7 @@ const M = {
   async load(pathname) {
     const username = parseProfilePath(pathname);
     if (!username) return null;
-    M.profile = unwrap(await supabase.from('profiles')
+    M.profile = unwrap(await db.from('profiles')
       .select('id, username, display_name, bio, avatar_url, created_at').eq('username', username).maybeSingle());
     return M.profile;
   },
@@ -41,7 +41,7 @@ const M = {
    * @returns {Promise<number>} Total exact.
    */
   async count(table, filter) {
-    const { count, error } = await supabase.from(table).select('*', { count: 'exact', head: true }).match(filter);
+    const { count, error } = await db.from(table).select('*', { count: 'exact', head: true }).match(filter);
     if (error) throw translateError(error);
     return count;
   },
@@ -57,7 +57,7 @@ const M = {
       M.count('posts', { author_id: id, status: 'published' }),
       M.count('follows', { following_id: id }),
       M.count('follows', { follower_id: id }),
-      supabase.from('post_topics').select('topic:topics(slug, label, position), post:posts!inner(author_id, status)')
+      db.from('post_topics').select('topic:topics(slug, label, position), post:posts!inner(author_id, status)')
         .eq('post.author_id', id).eq('post.status', 'published').limit(200).then(unwrap),
     ]);
     M.followers = followers;
@@ -70,7 +70,7 @@ const M = {
    * @returns {Promise<object[]>} Articles publiés du carnet.
    */
   posts(offset) {
-    return fetchPage(supabase.from('posts').select(CARD_FIELDS)
+    return fetchPage(db.from('posts').select(CARD_FIELDS)
       .eq('author_id', M.profile.id).eq('status', 'published')
       .order('published_at', { ascending: false }).order('id', { ascending: false }), offset);
   },
@@ -78,15 +78,15 @@ const M = {
   /** Listes privées : la clé vient du bouton, la requête d'ici (liste blanche). */
   SHELVES: {
     /** @returns {Promise<object[]>} Brouillons, le dernier modifié en premier. */
-    drafts: async () => unwrap(await supabase.from('posts').select('id, title, updated_at')
+    drafts: async () => unwrap(await db.from('posts').select('id, title, updated_at')
       .eq('author_id', M.user.id).eq('status', 'draft').order('updated_at', { ascending: false }).limit(50))
       .map((post) => ({ title: post.title, date: post.updated_at, url: `/write.html?id=${post.id}` })),
     /** @returns {Promise<object[]>} Dernières lectures. */
-    history: async () => unwrap(await supabase.from('reading_history').select(`read_at, ${LINKED_POST}`)
+    history: async () => unwrap(await db.from('reading_history').select(`read_at, ${LINKED_POST}`)
       .order('read_at', { ascending: false }).limit(50))
       .map(({ read_at: date, post }) => M.toShelfItem(date, post)),
     /** @returns {Promise<object[]>} Articles enregistrés. */
-    bookmarks: async () => unwrap(await supabase.from('bookmarks').select(`created_at, ${LINKED_POST}`)
+    bookmarks: async () => unwrap(await db.from('bookmarks').select(`created_at, ${LINKED_POST}`)
       .order('created_at', { ascending: false }).limit(50))
       .map(({ created_at: date, post }) => M.toShelfItem(date, post)),
   },
@@ -106,14 +106,14 @@ const M = {
     const [drafts, bookmarks, stats, trends] = await Promise.all([
       M.count('posts', { author_id: M.user.id, status: 'draft' }),
       M.count('bookmarks', { user_id: M.user.id }),
-      supabase.rpc('author_stats').single().then(unwrap),
-      supabase.rpc('trending_topics').then(unwrap),
+      db.rpc('author_stats').single().then(unwrap),
+      db.rpc('trending_topics').then(unwrap),
     ]);
     return { drafts, bookmarks, stats, trends };
   },
 
   /** @returns {Promise<void>} */
-  async clearHistory() { unwrap(await supabase.from('reading_history').delete().eq('user_id', M.user.id)); },
+  async clearHistory() { unwrap(await db.from('reading_history').delete().eq('user_id', M.user.id)); },
 };
 
 /** Vue. */

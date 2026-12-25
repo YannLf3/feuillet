@@ -1,5 +1,5 @@
 import { unwrap } from './errors.js';
-import { supabase } from './supabase.js';
+import { db } from './db.js';
 
 /** Articles demandés à chaque chargement. */
 export const PAGE_SIZE = 10;
@@ -28,6 +28,6 @@ export const fetchPage = async (query, offset) =>
  */
 export const fetchLikedIds = async (ids) => {
   if (!ids.length) return new Set();
-  const rows = unwrap(await supabase.from('likes').select('post_id').in('post_id', ids));
+  const rows = unwrap(await db.from('likes').select('post_id').in('post_id', ids));
   return new Set(rows.map((row) => row.post_id));
 };

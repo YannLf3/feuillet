@@ -3,24 +3,26 @@
 -- Tables, index, triggers, GRANT, RLS et fil « Abonnements ».
 -- Implémente docs/05-donnees.md (modèle) et docs/06-architecture.md (droits).
 -- Une migration appliquée ne se modifie plus : toute évolution = nouveau fichier.
+-- Prérequis : Neon Auth et la Data API activés. Ils fournissent neon_auth."user", auth.uid()
+-- et les rôles anonymous (visiteur) et authenticated (membre).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- Schéma non exposé par la Data API : on y range les fonctions SECURITY DEFINER,
 -- pour qu'aucune ne soit appelable directement via /rpc.
 create schema if not exists private;
 revoke all on schema private from public;
-grant usage on schema private to anon, authenticated;
+grant usage on schema private to anonymous, authenticated;
 
 -- ═════════════════════════════ 1 · TABLES ═════════════════════════════
 
 -- Profil public : même clé que le compte (RG1), pseudo présent dans l'URL (RG2).
 create table public.profiles (
-  id           uuid primary key references auth.users (id) on delete cascade,
+  id           uuid primary key default auth.uid() references neon_auth."user" (id) on delete cascade,
   username     text not null unique check (username ~ '^[a-z0-9_]{3,24}$'),
   display_name text not null
                check (char_length(btrim(display_name)) >= 1 and char_length(display_name) <= 60),
   bio          text check (char_length(bio) <= 280),
-  -- Chemin dans le bucket « avatars » : il commence forcément par l'id du propriétaire.
+  -- Chemin dans le bucket « avatars », écrit par le serveur seul (api/avatar.mjs) : il commence forcément par l'id du propriétaire.
   avatar_url   text check (avatar_url ~ '^[0-9a-f-]{36}/[a-z0-9-]+\.webp$'
                            and split_part(avatar_url, '/', 1) = id::text),
   role         text not null default 'member' check (role in ('member', 'admin')),
@@ -90,30 +92,6 @@ create index likes_post_id_idx on public.likes (post_id);
 create index follows_following_id_idx on public.follows (following_id);
 
 -- ═══════════════════════ 3 · FONCTIONS ET TRIGGERS ════════════════════
-
--- T1 · Crée le profil à l'inscription (RG1). SECURITY DEFINER : à cet instant, personne
--- n'est connecté. Le rôle n'est JAMAIS lu dans les métadonnées, que l'utilisateur modifie.
-create function private.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  insert into public.profiles (id, username, display_name)
-  values (
-    new.id,
-    new.raw_user_meta_data ->> 'username',
-    coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''),
-             new.raw_user_meta_data ->> 'username')
-  );
-  return new;
-end;
-$$;
-
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function private.handle_new_user();
 
 -- T2 · Date de modification ÉDITORIALE (RG7) : un « j'aime » ne doit pas y toucher.
 create function private.set_updated_at()
@@ -192,28 +170,28 @@ as $$
 $$;
 
 -- Par défaut, toute fonction est exécutable par tous : on referme, puis on ouvre au besoin.
-revoke execute on all functions in schema private from public, anon, authenticated;
+revoke execute on all functions in schema private from public, anonymous, authenticated;
 grant execute on function private.is_admin() to authenticated;
 
 -- ═══════════════════════ 4 · COUCHE 1 : GRANT ═════════════════════════
 
 revoke all on public.profiles, public.posts, public.likes, public.follows
-  from anon, authenticated;
+  from anonymous, authenticated;
 
-grant select on public.profiles, public.posts, public.follows to anon, authenticated;
+grant select on public.profiles, public.posts, public.follows to anonymous, authenticated;
 grant select on public.likes to authenticated; -- qui aime quoi n'est pas public
 
 -- Écriture colonne par colonne : toute colonne absente est figée pour le client.
-grant update (username, display_name, bio, avatar_url) on public.profiles to authenticated;
+-- profiles : ni role, ni avatar_url (seul le serveur, qui a vérifié le fichier, l'écrit).
+grant insert (username, display_name),
+      update (username, display_name, bio)
+  on public.profiles to authenticated;
 grant insert (title, excerpt, body, slug, status),
       update (title, excerpt, body, slug, status),
       delete
   on public.posts to authenticated;
 grant insert (post_id), delete      on public.likes   to authenticated;
 grant insert (following_id), delete on public.follows to authenticated;
-
--- La clé secrète (fonctions serveur) : lecture seule des profils, pour vider les avatars.
-grant select on public.profiles to service_role;
 
 -- ═══════════════════════ 5 · COUCHE 2 : RLS ═══════════════════════════
 -- Activée sans policy = tout est refusé. (select auth.uid()) est évalué une fois par requête.
@@ -224,13 +202,16 @@ alter table public.likes    enable row level security;
 alter table public.follows  enable row level security;
 
 create policy "profiles : lecture publique" on public.profiles
-  for select to anon, authenticated using (true);
+  for select to anonymous, authenticated using (true);
+-- L'identifiant n'est pas dans les GRANT : la base le remplit elle-même (RG1).
+create policy "profiles : je crée le mien" on public.profiles
+  for insert to authenticated with check (id = (select auth.uid()));
 create policy "profiles : je modifie le mien" on public.profiles
   for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 create policy "posts : un visiteur lit les publiés" on public.posts
-  for select to anon using (status = 'published');
+  for select to anonymous using (status = 'published');
 create policy "posts : un connecté lit les publiés et ses brouillons" on public.posts
   for select to authenticated
   using (status = 'published' or author_id = (select auth.uid()));
@@ -255,7 +236,7 @@ create policy "likes : je retire les miens" on public.likes
   for delete to authenticated using (user_id = (select auth.uid()));
 
 create policy "follows : lecture publique" on public.follows
-  for select to anon, authenticated using (true);
+  for select to anonymous, authenticated using (true);
 create policy "follows : je suis en mon nom" on public.follows
   for insert to authenticated with check (follower_id = (select auth.uid()));
 create policy "follows : je retire les miens" on public.follows
@@ -274,5 +255,5 @@ as
   where f.follower_id = (select auth.uid())
     and p.status = 'published';
 
-revoke all on public.followed_posts from anon, authenticated;
+revoke all on public.followed_posts from anonymous, authenticated;
 grant select on public.followed_posts to authenticated;

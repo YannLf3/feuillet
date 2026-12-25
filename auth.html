@@ -78,6 +78,38 @@
         <button type="submit" class="button button--primary button--wide">Créer mon carnet</button>
       </form>
 
+      <form class="flex flex-col items-start gap-6" id="verify" data-panel="verify" novalidate hidden>
+        <div class="field w-full">
+          <label class="field__label" for="verify-email">Adresse e-mail</label>
+          <input class="field__input" type="email" id="verify-email" name="email" required autocomplete="email" aria-describedby="verify-email-error">
+          <p class="field__error" id="verify-email-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="verify-code">Code reçu</label>
+          <input class="field__input" id="verify-code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-describedby="verify-code-help verify-code-error">
+          <p class="help" id="verify-code-help">Rien reçu ? Regardez dans les courriers indésirables.</p>
+          <p class="field__error" id="verify-code-error" role="alert"></p>
+        </div>
+        <button type="submit" class="button button--primary button--wide">Confirmer mon adresse</button>
+        <button type="submit" class="button button--wide" data-action="resend">Recevoir un nouveau code</button>
+        <button type="button" class="button" data-mode="login">Retour à la connexion</button>
+      </form>
+
+      <form class="flex flex-col items-start gap-6" id="profile" data-panel="profile" novalidate hidden>
+        <div class="field w-full">
+          <label class="field__label" for="profile-name">Nom public</label>
+          <input class="field__input" id="profile-name" name="display_name" required maxlength="60" autocomplete="name" aria-describedby="profile-name-error">
+          <p class="field__error" id="profile-name-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="profile-username">Pseudo</label>
+          <input class="field__input" id="profile-username" name="username" required minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="profile-username-help profile-username-error">
+          <p class="help" id="profile-username-help">L’adresse de votre carnet : 3 à 24 lettres minuscules, chiffres ou tirets bas.</p>
+          <p class="field__error" id="profile-username-error" role="alert"></p>
+        </div>
+        <button type="submit" class="button button--primary button--wide">Ouvrir mon carnet</button>
+      </form>
+
       <form class="flex flex-col items-start gap-6" id="forgot" data-panel="forgot" novalidate hidden>
         <div class="field w-full">
           <label class="field__label" for="forgot-email">Adresse e-mail</label>

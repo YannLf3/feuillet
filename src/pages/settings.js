@@ -2,10 +2,11 @@ import { avatar } from '../components/avatar.js';
 import { notice } from '../components/notice.js';
 import { siteHeader } from '../components/site-header.js';
 import { theme } from '../components/theme.js';
+import { auth } from '../lib/auth.js';
+import { db } from '../lib/db.js';
 import { clearFieldErrors, fill, qs, qsa, readTemplate, setBusy, showFieldError } from '../lib/dom.js';
 import { AppError, translateError, unwrap, ValidationError } from '../lib/errors.js';
 import { toSquareWebp } from '../lib/image.js';
-import { supabase } from '../lib/supabase.js';
 import { loginUrl, USERNAME_PATTERN } from '../lib/url.js';
 
 /** Mot à recopier avant la suppression du compte. */
@@ -21,9 +22,9 @@ const M = {
    */
   async load() {
     const [profile, topics, favorites] = await Promise.all([
-      supabase.from('profiles').select('id, username, display_name, bio, avatar_url, role').eq('id', M.user.id).single().then(unwrap),
-      supabase.from('topics').select('slug, label').order('position').then(unwrap),
-      supabase.from('favorite_topics').select('topic_slug').then(unwrap),
+      db.from('profiles').select('id, username, display_name, bio, avatar_url, role').eq('id', M.user.id).single().then(unwrap),
+      db.from('topics').select('slug, label').order('position').then(unwrap),
+      db.from('favorite_topics').select('topic_slug').then(unwrap),
     ]);
     M.profile = profile;
     const chosen = new Set(favorites.map((row) => row.topic_slug));
@@ -36,7 +37,7 @@ const M = {
    * @returns {Promise<void>}
    */
   async updateProfile(row) {
-    M.profile = unwrap(await supabase.from('profiles').update(row).eq('id', M.user.id)
+    M.profile = unwrap(await db.from('profiles').update(row).eq('id', M.user.id)
       .select('id, username, display_name, bio, avatar_url, role').single());
   },
 
@@ -62,24 +63,26 @@ const M = {
   },
 
   /**
-   * Remplace la photo. Nouveau nom à chaque envoi : le cache du CDN ne sert jamais l'ancienne.
+   * Remplace la photo. Le serveur vérifie le fichier, le range et met le profil à jour :
+   * le navigateur n'a aucun accès direct au stockage.
    * @param {File|null} file - Image choisie, ou null pour retirer la photo.
    * @returns {Promise<void>}
    */
   async saveAvatar(file) {
-    const bucket = supabase.storage.from('avatars');
-    const previous = M.profile.avatar_url;
-    const path = file ? `${M.user.id}/avatar-${Date.now()}.webp` : null;
-    if (file) unwrap(await bucket.upload(path, await toSquareWebp(file), { contentType: 'image/webp' }));
-    await M.updateProfile({ avatar_url: path });
-    if (previous) await bucket.remove([previous]);
+    const request = file
+      ? { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: await toSquareWebp(file) }
+      : { method: 'DELETE' };
+    const response = await fetch('/api/avatar', request).catch((error) => { throw translateError(error); });
+    if (response.status === 401) throw translateError({ code: 'PGRST301' });
+    if (!response.ok) throw new AppError('La photo n’a pas pu être enregistrée. Réessayez dans un instant.', { code: String(response.status) });
+    M.profile = { ...M.profile, ...await response.json() };
   },
 
   /**
    * @param {string[]} slugs - Sujets cochés.
    * @returns {Promise<void>}
    */
-  async saveTopics(slugs) { unwrap(await supabase.rpc('set_favorite_topics', { slugs })); },
+  async saveTopics(slugs) { unwrap(await db.rpc('set_favorite_topics', { slugs })); },
 
   /**
    * Droit à la portabilité : tout ce que Feuillet sait de la personne, dans un format ouvert.
@@ -88,14 +91,14 @@ const M = {
   async exportData() {
     const { id } = M.user;
     const [articles, comments, likes, bookmarks, history, follows, favorites, reports] = await Promise.all([
-      supabase.from('posts').select('title, excerpt, body, slug, status, published_at, created_at, updated_at, likes_count, comments_count, topics:post_topics(topic_slug)').eq('author_id', id).order('id'),
-      supabase.from('comments').select('post_id, body, created_at').eq('author_id', id).order('id'),
-      supabase.from('likes').select('post_id, created_at').eq('user_id', id),
-      supabase.from('bookmarks').select('post_id, created_at').eq('user_id', id),
-      supabase.from('reading_history').select('post_id, read_at').eq('user_id', id),
-      supabase.from('follows').select('created_at, author:profiles!follows_following_id_fkey(username)').eq('follower_id', id),
-      supabase.from('favorite_topics').select('topic_slug').eq('user_id', id),
-      supabase.from('reports').select('post_id, comment_id, reason, details, status, created_at').eq('reporter_id', id),
+      db.from('posts').select('title, excerpt, body, slug, status, published_at, created_at, updated_at, likes_count, comments_count, topics:post_topics(topic_slug)').eq('author_id', id).order('id'),
+      db.from('comments').select('post_id, body, created_at').eq('author_id', id).order('id'),
+      db.from('likes').select('post_id, created_at').eq('user_id', id),
+      db.from('bookmarks').select('post_id, created_at').eq('user_id', id),
+      db.from('reading_history').select('post_id, read_at').eq('user_id', id),
+      db.from('follows').select('created_at, author:profiles!follows_following_id_fkey(username)').eq('follower_id', id),
+      db.from('favorite_topics').select('topic_slug').eq('user_id', id),
+      db.from('reports').select('post_id, comment_id, reason, details, status, created_at').eq('reporter_id', id),
     ]).then((responses) => responses.map(unwrap));
     return JSON.stringify({
       exported_at: new Date().toISOString(),
@@ -106,16 +109,15 @@ const M = {
   },
 
   /**
-   * Demande la suppression au serveur : elle exige la clé secrète, absente du navigateur.
-   * Le compte visé est celui du jeton ; aucun identifiant n'est transmis.
+   * Demande la suppression au serveur : elle exige un accès à la base que le navigateur n'a pas.
+   * Le compte visé est celui du cookie de session ; aucun identifiant n'est transmis.
    * @param {string} password - Mot de passe, vérifié par le serveur.
    * @returns {Promise<void>}
    */
   async removeAccount(password) {
-    const { data } = await supabase.auth.getSession();
     const response = await fetch('/api/account', {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${data.session?.access_token}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),
     }).catch((error) => { throw translateError(error); });
     if (response.status === 403) throw new ValidationError('Mot de passe incorrect.', 'password');
@@ -127,7 +129,7 @@ const M = {
    * Déconnecte cet appareil, même hors ligne.
    * @returns {Promise<void>}
    */
-  async signOut() { await supabase.auth.signOut({ scope: 'local' }); },
+  async signOut() { await auth.signOut(); },
 };
 
 /** Vue. */

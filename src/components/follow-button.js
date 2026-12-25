@@ -1,6 +1,6 @@
 import { qs } from '../lib/dom.js';
 import { translateError, unwrap } from '../lib/errors.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl } from '../lib/url.js';
 import { notice } from './notice.js';
 
@@ -14,7 +14,7 @@ const M = {
    * @returns {Promise<void>}
    */
   async load(userId) {
-    const row = unwrap(await supabase.from('follows').select('following_id')
+    const row = unwrap(await db.from('follows').select('following_id')
       .eq('follower_id', userId).eq('following_id', M.authorId).maybeSingle());
     M.following = Boolean(row);
   },
@@ -24,7 +24,7 @@ const M = {
    * @returns {Promise<void>}
    */
   async toggle() {
-    const table = supabase.from('follows');
+    const table = db.from('follows');
     const { error } = M.following
       ? await table.delete().eq('following_id', M.authorId)
       : await table.insert({ following_id: M.authorId });

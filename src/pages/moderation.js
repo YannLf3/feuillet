@@ -3,7 +3,7 @@ import { siteHeader } from '../components/site-header.js';
 import { fill, qs, readTemplate } from '../lib/dom.js';
 import { AppError, translateError, unwrap } from '../lib/errors.js';
 import { formatDate, plural } from '../lib/format.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl, postUrl } from '../lib/url.js';
 
 /** Modèle : les signalements ouverts. Chaque droit est vérifié par la RLS, pas ici. */
@@ -14,13 +14,13 @@ const M = {
 
   /** @returns {Promise<boolean>} Le compte est administrateur (affichage seulement). */
   async isAdmin() {
-    const profile = unwrap(await supabase.from('profiles').select('role').eq('id', M.user.id).single());
+    const profile = unwrap(await db.from('profiles').select('role').eq('id', M.user.id).single());
     return profile.role === 'admin';
   },
 
   /** @returns {Promise<void>} */
   async load() {
-    M.reports = unwrap(await supabase.from('reports')
+    M.reports = unwrap(await db.from('reports')
       .select(`id, reason, details, created_at,
         reporter:profiles!reports_reporter_id_fkey(username),
         post:posts(id, title, slug, excerpt, author:profiles!posts_author_id_fkey(username)),
@@ -39,11 +39,11 @@ const M = {
     if (decision === 'remove') {
       const table = report.comment ? 'comments' : 'posts';
       // Le signalement disparaît avec le contenu (cascade)
-      const rows = unwrap(await supabase.from(table).delete().eq('id', (report.comment ?? report.post).id).select('id'));
+      const rows = unwrap(await db.from(table).delete().eq('id', (report.comment ?? report.post).id).select('id'));
       if (!rows.length) throw new AppError('Ce contenu n’a pas pu être supprimé.', { code: '42501' });
     } else {
       const status = decision === 'resolved' ? 'resolved' : 'dismissed';
-      unwrap(await supabase.from('reports').update({ status }).eq('id', id));
+      unwrap(await db.from('reports').update({ status }).eq('id', id));
     }
     await M.load();
   },

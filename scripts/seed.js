@@ -37,14 +37,14 @@ const inOrder = (items, task) => items.reduce((previous, item, index) => previou
 
 /**
  * Remplit la base en mémoire, avec les droits de chaque auteur.
- * @param {{ db: object, addUser: Function }} supabase - Doublure locale.
+ * @param {{ db: object, addUser: Function }} neon - Doublure locale.
  * @returns {Promise<void>}
  */
 export const seed = async ({ db, addUser }) => {
   const topics = (await db.query('select slug from public.topics order by position')).rows.map((row) => row.slug);
   const ids = [];
   await inOrder(PEOPLE, async ([username, name, bio]) => {
-    const id = await addUser({ email: `${username}@example.com`, password: PASSWORD, metadata: { username, display_name: name } });
+    const id = await addUser({ email: `${username}@example.com`, password: PASSWORD, username, display_name: name });
     await db.query('update public.profiles set bio = $2 where id = $1', [id, bio]);
     ids.push(id);
   });

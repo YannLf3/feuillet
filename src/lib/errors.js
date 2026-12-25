@@ -24,22 +24,24 @@ export class ValidationError extends AppError {
   }
 }
 
-/** Codes PostgreSQL, PostgREST et Supabase Auth → message et, si possible, champ concerné. */
+/** Codes PostgreSQL, PostgREST et Better Auth → message et, si possible, champ concerné. */
 const MESSAGES = {
   23505: { message: 'Cet élément existe déjà.' },
   23514: { message: 'Une valeur ne respecte pas les règles de Feuillet.' },
   42501: { message: 'Vous n’avez pas le droit d’effectuer cette action.' },
   PGRST116: { message: 'Contenu introuvable.' },
   PGRST301: { message: 'Votre session a expiré. Reconnectez-vous.' },
-  invalid_credentials: { message: 'E-mail ou mot de passe incorrect.' },
-  email_not_confirmed: { message: 'Confirmez d’abord votre adresse avec le lien reçu par e-mail.' },
-  email_address_invalid: { message: 'Cette adresse e-mail n’est pas acceptée.', field: 'email' },
-  user_already_exists: { message: 'Un compte existe déjà avec cette adresse.', field: 'email' },
-  weak_password: { message: 'Ce mot de passe est trop faible : 12 caractères au minimum.', field: 'password' },
-  same_password: { message: 'Choisissez un mot de passe différent de l’ancien.', field: 'password' },
-  over_email_send_rate_limit: { message: 'Trop d’e-mails envoyés. Réessayez dans une heure.' },
-  over_request_rate_limit: { message: 'Trop de tentatives. Patientez quelques minutes.' },
-  otp_expired: { message: 'Ce lien a expiré. Demandez-en un nouveau.' },
+  INVALID_EMAIL_OR_PASSWORD: { message: 'E-mail ou mot de passe incorrect.' },
+  EMAIL_NOT_VERIFIED: { message: 'Confirmez d’abord votre adresse avec le code reçu par e-mail.' },
+  INVALID_EMAIL: { message: 'Cette adresse e-mail n’est pas acceptée.', field: 'email' },
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: { message: 'Un compte existe déjà avec cette adresse.', field: 'email' },
+  PASSWORD_TOO_SHORT: { message: 'Ce mot de passe est trop court : 12 caractères au minimum.', field: 'password' },
+  PASSWORD_TOO_LONG: { message: 'Ce mot de passe est trop long : 128 caractères au maximum.', field: 'password' },
+  INVALID_OTP: { message: 'Ce code est incorrect.', field: 'code' },
+  OTP_EXPIRED: { message: 'Ce code a expiré. Demandez-en un nouveau.', field: 'code' },
+  TOO_MANY_ATTEMPTS: { message: 'Trop d’essais avec ce code. Demandez-en un nouveau.', field: 'code' },
+  INVALID_TOKEN: { message: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.' },
+  too_many_requests: { message: 'Trop de tentatives. Patientez quelques minutes.' },
   comment_rate_limit: { message: 'Vous commentez très vite. Patientez une minute.', field: 'body' },
   network: { message: 'Connexion impossible. Vérifiez votre réseau puis réessayez.' },
 };
@@ -47,15 +49,14 @@ const MESSAGES = {
 const DEFAULT_MESSAGE = 'Une erreur est survenue. Réessayez dans un instant.';
 
 /**
- * Traduit une erreur Supabase (Data API, Auth, Storage) ou réseau en AppError.
+ * Traduit une erreur de la base, de la connexion ou du réseau en AppError.
  * @param {any} error - Erreur d'origine.
  * @returns {AppError} Erreur affichable ; le détail technique reste dans `cause`.
  */
 export const translateError = (error) => {
   if (error instanceof AppError) return error;
   const text = String(error?.message ?? '');
-  const isNetwork = error?.name === 'AuthRetryableFetchError'
-    || /failed to fetch|networkerror|load failed|fetch failed/i.test(text);
+  const isNetwork = /failed to fetch|networkerror|load failed|fetch failed/i.test(text);
   // Nos triggers lèvent P0001 avec un identifiant stable comme message
   const code = isNetwork ? 'network' : error?.code === 'P0001' ? text : String(error?.code || 'unknown');
   const { message = DEFAULT_MESSAGE, field = '' } = MESSAGES[code] ?? {};
@@ -63,10 +64,10 @@ export const translateError = (error) => {
 };
 
 /**
- * Déballe une réponse Supabase : le seul endroit qui décide du sort de `error`.
- * supabase-js ne lève pas d'exception, il renvoie { data, error }.
+ * Déballe une réponse de la base : le seul endroit qui décide du sort de `error`.
+ * Le client PostgREST ne lève pas d'exception, il renvoie { data, error }.
  * @template T
- * @param {{ data: T, error: any }} response - Réponse de supabase-js.
+ * @param {{ data: T, error: any }} response - Réponse du client.
  * @returns {T} Données.
  * @throws {AppError} Si la requête a échoué.
  */

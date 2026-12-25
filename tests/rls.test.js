@@ -12,10 +12,15 @@ let db;
 let published;
 let draft;
 
-const signUp = (id, username) => db.query(
-  'insert into auth.users (id, raw_user_meta_data) values ($1, $2)',
-  [id, JSON.stringify({ username, display_name: username, role: 'admin' })],
-);
+/** Neon Auth crée le compte, puis la personne crée son profil avec ses propres droits. */
+const createAccount = (id) => db.query(
+  'insert into neon_auth."user" (id, name, email) values ($1::uuid, $1::text, $1::text)', [id]);
+const createProfile = (id, username) => as(db, id,
+  'insert into public.profiles (username, display_name) values ($1, $1) returning id, username, role', [username]);
+const signUp = async (id, username) => {
+  await createAccount(id);
+  return createProfile(id, username);
+};
 const insertPost = async (user, slug, status = 'published') => (await as(db, user,
   `insert into public.posts (title, body, slug, status)
    values ('Écriture lente', 'Un texte sur le jardin.', $1, $2) returning *`, [slug, status]))[0];
@@ -36,22 +41,28 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('inscription et profils', () => {
-  it('T01 crée le profil sans jamais croire le rôle envoyé', async () => {
+  it('T01 crée le profil sous sa propre identité, en simple membre', async () => {
     const [profile] = await as(db, null, 'select username, role from public.profiles where id = $1', [INES]);
     expect(profile).toEqual({ username: 'ines', role: 'member' });
+    await refused(as(db, INES, `insert into public.profiles (id, username, display_name) values ($1, 'faux', 'Faux')`, [NOBODY]), '42501');
+    await refused(as(db, INES, `insert into public.profiles (username, display_name, role) values ('faux', 'Faux', 'admin')`), '42501');
+    await refused(as(db, null, `insert into public.profiles (username, display_name) values ('faux', 'Faux')`), '42501');
   });
-  it('T02 annule tout le compte si le pseudo est pris ou invalide', async () => {
-    await refused(signUp(NOBODY, 'ines'), '23505');
-    await refused(signUp(NOBODY, 'Pas Bon'), '23514');
-    expect((await db.query('select 1 from auth.users where id = $1', [NOBODY])).rows).toHaveLength(0);
+  it('T02 refuse un pseudo pris ou invalide, et un second profil', async () => {
+    await createAccount(NOBODY);
+    await refused(createProfile(NOBODY, 'ines'), '23505');
+    await refused(createProfile(NOBODY, 'Pas Bon'), '23514');
+    await refused(createProfile(INES, 'ines_bis'), '23505');
   });
   it('T03 refuse de changer son rôle', () => refused(
     as(db, INES, `update public.profiles set role = 'admin' where id = $1`, [INES]), '42501'));
   it('T04 ne modifie pas le profil d’un autre', async () => expect(
     await as(db, INES, `update public.profiles set bio = 'x' where id = $1 returning id`, [HUGO]),
   ).toHaveLength(0));
-  it('T05 refuse un avatar rangé dans le dossier d’un autre', () => refused(
-    as(db, INES, 'update public.profiles set avatar_url = $1 where id = $2', [`${HUGO}/a.webp`, INES]), '23514'));
+  it('T05 réserve l’avatar au serveur, rangé dans le dossier de son propriétaire', async () => {
+    await refused(as(db, INES, 'update public.profiles set avatar_url = $1 where id = $2', [`${INES}/a.webp`, INES]), '42501');
+    await refused(db.query('update public.profiles set avatar_url = $1 where id = $2', [`${HUGO}/a.webp`, INES]), '23514');
+  });
 });
 
 describe('articles', () => {
@@ -187,10 +198,9 @@ describe('modération et effacement', () => {
     expect(await resolve(INES)).toHaveLength(0);
     expect(await resolve(ADMIN)).toHaveLength(1);
   });
-  it('T25 interdit d’écrire dans le dossier d’avatar d’un autre', async () => {
-    const upload = (path) => as(db, INES, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [path]);
-    await refused(upload(`${HUGO}/a.webp`), '42501');
-    await upload(`${INES}/a.webp`);
+  it('T25 ne laisse personne lire les comptes de Neon Auth', async () => {
+    await refused(as(db, INES, 'select email from neon_auth."user"'), '42501');
+    await refused(as(db, null, 'select token from neon_auth.session'), '42501');
   });
   it('T26 laisse l’admin supprimer un article, avec ses commentaires', async () => {
     const own = await insertPost(TIERS, 'a-moderer');
@@ -199,7 +209,7 @@ describe('modération et effacement', () => {
     expect((await db.query('select 1 from public.comments where post_id = $1', [own.id])).rows).toHaveLength(0);
   });
   it('T27 efface tout en cascade avec le compte, compteurs des autres compris', async () => {
-    const removeAccount = (id) => db.query('delete from auth.users where id = $1', [id]);
+    const removeAccount = (id) => db.query('delete from neon_auth."user" where id = $1', [id]);
     await removeAccount(INES);
     expect((await post(published.id)).likes_count).toBe(0);
     await removeAccount(HUGO);

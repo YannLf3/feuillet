@@ -3,6 +3,8 @@
 -- sujets, sujets favoris, favoris, historique, lectorat agrégé, recherche, hasard.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+create schema if not exists extensions;
+grant usage on schema extensions to anonymous, authenticated;
 create extension if not exists unaccent with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
 
@@ -73,9 +75,9 @@ create index post_views_day_idx on public.post_views (day);
 
 revoke all on public.topics, public.post_topics, public.favorite_topics,
               public.bookmarks, public.reading_history, public.post_views
-  from anon, authenticated;
+  from anonymous, authenticated;
 
-grant select on public.topics, public.post_topics to anon, authenticated;
+grant select on public.topics, public.post_topics to anonymous, authenticated;
 grant insert (post_id, topic_slug, position), delete on public.post_topics to authenticated;
 grant select, insert (topic_slug), delete on public.favorite_topics to authenticated;
 grant select, insert (post_id), delete    on public.bookmarks to authenticated;
@@ -90,12 +92,12 @@ alter table public.reading_history enable row level security;
 alter table public.post_views      enable row level security;
 
 create policy "topics : lecture publique" on public.topics
-  for select to anon, authenticated using (true);
+  for select to anonymous, authenticated using (true);
 
 -- La sous-requête passe elle-même par la RLS de posts : les sujets d'un brouillon
 -- ne sont donc visibles que par son auteur.
 create policy "post_topics : visibles si l'article l'est" on public.post_topics
-  for select to anon, authenticated
+  for select to anonymous, authenticated
   using (exists (select 1 from public.posts p where p.id = post_id));
 create policy "post_topics : je classe mes articles" on public.post_topics
   for insert to authenticated
@@ -169,7 +171,7 @@ as
       join public.favorite_topics ft on ft.topic_slug = pt.topic_slug
       where pt.post_id = p.id and ft.user_id = (select auth.uid())
     );
-revoke all on public.favorite_topic_posts from anon, authenticated;
+revoke all on public.favorite_topic_posts from anonymous, authenticated;
 grant select on public.favorite_topic_posts to authenticated;
 
 -- ═════════════════════════ 4 · LECTORAT AGRÉGÉ ════════════════════════
@@ -343,12 +345,12 @@ revoke execute on function
   public.set_post_topics(bigint, text[]), public.set_favorite_topics(text[]),
   public.record_read(bigint), public.author_stats(), public.trending_topics(),
   public.search_posts(text), public.random_post(bigint)
-from public, anon, authenticated;
+from public, anonymous, authenticated;
 
 grant execute on function
   private.record_read(bigint), public.record_read(bigint),
   public.search_posts(text), public.random_post(bigint)
-to anon, authenticated;
+to anonymous, authenticated;
 
 grant execute on function
   private.author_stats(), public.author_stats(),

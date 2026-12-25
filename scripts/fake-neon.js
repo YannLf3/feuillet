@@ -1,17 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { betterAuth } from 'better-auth';
+import { createAuthEndpoint } from 'better-auth/api';
+import { emailOTP, jwt } from 'better-auth/plugins';
+import { Kysely, PGliteDialect } from 'kysely';
 import { as, createDatabase } from '../tests/database.js';
 
 /**
- * Doublure locale de Supabase, pour essayer l'application sans réseau ni compte réel.
+ * Doublure locale de Neon, pour essayer l'application sans réseau ni compte réel.
  * Les données passent par une vraie base PostgreSQL (PGlite) avec NOS migrations : GRANT, RLS et
- * triggers sont donc réels. Seule l'API HTTP est imitée, et uniquement ce que l'application utilise.
+ * triggers sont donc réels. La connexion passe par Better Auth, la bibliothèque qu'utilise Neon Auth.
+ * Seuls la Data API et le stockage sont imités, et uniquement ce que l'application utilise.
  * Jamais déployée : elle vit hors de src/ et de api/.
  */
 
 /** Vues et fonctions dont les lignes ont la forme d'un article. */
 const POST_SHAPED = ['followed_posts', 'favorite_topic_posts', 'search_posts', 'random_post'];
 const RESERVED = ['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'];
-const HTTP_STATUS = { 42501: 403, 23505: 409, 23503: 409 };
+const HTTP_STATUS = { PGRST301: 401, 42501: 403, 23505: 409, 23503: 409 };
 const OPERATORS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
 /** Refuse tout identifiant inattendu : ici, les noms entrent dans le SQL. */
@@ -95,84 +99,97 @@ const columnsNeeded = (select, table, fks) => splitTop(select).map(parseItem).fl
   : fks.filter((fk) => fk.child === table && fk.parent === item.table && (!item.fk || fk.name === item.fk))
     .map((fk) => fk.child_column)));
 
-// Sans l'en-tête de version, supabase-js ignore le champ « code » des erreurs d'authentification
-const JSON_HEADERS = { 'Content-Type': 'application/json', 'X-Supabase-Api-Version': '2024-01-01' };
-const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+const reply = (status, body) => Response.json(body, { status });
 const noContent = (status = 204) => new Response(null, { status });
 
 /**
+ * Better Auth, réglé comme le projet Neon : adresse confirmée par un code, jeton de quinze minutes.
+ * @param {object} database - Base PGlite.
+ * @param {string} origin - Origine du site local.
+ * @param {(mail: { to: string, subject: string, text: string }) => void} sendMail - Envoi d'un e-mail.
+ * @returns {object} Instance de Better Auth.
+ */
+const createAuth = (database, origin, sendMail) => {
+  const auth = betterAuth({
+    baseURL: origin,
+    basePath: '/neondb/auth',
+    secret: crypto.randomUUID() + crypto.randomUUID(),
+    trustedOrigins: [origin],
+    telemetry: { enabled: false },
+    logger: { disabled: true },
+    database: { db: new Kysely({ dialect: new PGliteDialect({ pglite: database }) }).withSchema('neon_auth'), type: 'postgres' },
+    advanced: {
+      cookiePrefix: 'neon-auth', useSecureCookies: true, database: { generateId: 'uuid' },
+      defaultCookieAttributes: { sameSite: 'none', secure: true, httpOnly: true },
+    },
+    emailAndPassword: {
+      enabled: true, requireEmailVerification: true, revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => sendMail({ to: user.email, subject: 'Mot de passe', text: url }),
+    },
+    plugins: [
+      emailOTP({
+        overrideDefaultEmailVerification: true, sendVerificationOnSignUp: true,
+        sendVerificationOTP: async ({ email, otp }) => sendMail({ to: email, subject: 'Code', text: otp }),
+      }),
+      jwt({ jwt: { expirationTime: '15m', definePayload: ({ user }) => ({ sub: user.id, email: user.email, role: 'authenticated' }) } }),
+      {
+        // Propre à Neon Auth : un jeton de visiteur, sans compte
+        id: 'anonymous-token',
+        endpoints: {
+          getAnonymousToken: createAuthEndpoint('/token/anonymous', { method: 'GET' }, async (context) => {
+            const { token } = await auth.api.signJWT({ body: { payload: { sub: 'anonymous', role: 'anonymous' } } });
+            return context.json({ token });
+          }),
+        },
+      },
+    ],
+  });
+  return auth;
+};
+
+/**
  * Démarre la doublure.
- * @param {string} secretKey - Clé d'administration acceptée.
+ * @param {string} origin - Origine du site local, seule autorisée à se connecter.
  * @returns {Promise<{ handle: (request: Request) => Promise<Response|null>, db: object, addUser: Function }>}
  */
-export const createFakeSupabase = async (secretKey) => {
+export const createFakeNeon = async (origin) => {
   const db = await createDatabase();
   const fks = (await db.query(`select c.conname as name, c.conrelid::regclass::text as child, c.confrelid::regclass::text as parent,
       a.attname as child_column, f.attname as parent_column
     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
       join pg_attribute f on f.attrelid = c.confrelid and f.attnum = c.confkey[1]
     where c.contype = 'f'`)).rows;
-  const accounts = new Map();
-  const tokens = new Map();
   const files = new Map();
+  const mails = [];
+  const auth = createAuth(db, origin, (mail) => {
+    mails.push(mail);
+    console.log(`E-mail pour ${mail.to} — ${mail.subject} : ${mail.text}`);
+  });
 
-  const addUser = async ({ email, password, metadata }) => {
-    const id = randomUUID();
-    await db.query('insert into auth.users (id, raw_user_meta_data) values ($1, $2)', [id, JSON.stringify(metadata)]);
-    const user = { id, email, aud: 'authenticated', role: 'authenticated', created_at: new Date().toISOString(), user_metadata: metadata, app_metadata: {} };
-    accounts.set(id, { password, user });
+  /** Crée un compte confirmé et son profil, avec les droits de la personne. */
+  const addUser = async ({ email, password, username, display_name: name }) => {
+    await auth.api.signUpEmail({ body: { email, password, name } });
+    const { rows: [{ id }] } = await db.query('update neon_auth."user" set "emailVerified" = true where email = $1 returning id', [email]);
+    await as(db, id, 'insert into public.profiles (username, display_name) values ($1, $2)', [username, name]);
     return id;
   };
-  const openSession = (id) => {
-    const token = `local-${randomUUID()}`;
-    tokens.set(token, id);
-    return {
-      access_token: token, refresh_token: token, token_type: 'bearer', expires_in: 86400,
-      expires_at: Math.floor(Date.now() / 1000) + 86400, user: accounts.get(id).user,
-    };
-  };
-  const readUser = (request) => {
-    const id = tokens.get(request.headers.get('Authorization')?.slice(7));
-    return accounts.has(id) ? id : null;
-  };
 
-  const auth = async (request, path, body) => {
-    const id = readUser(request);
-    if (path === 'token' && body.refresh_token) {
-      const owner = tokens.get(body.refresh_token);
-      return accounts.has(owner) ? reply(200, openSession(owner)) : reply(400, { code: 'refresh_token_not_found', message: 'Invalid' });
-    }
-    if (path === 'token') {
-      const owner = [...accounts.keys()].find((key) =>
-        accounts.get(key).user.email === body.email && accounts.get(key).password === body.password);
-      return owner ? reply(200, openSession(owner)) : reply(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
-    }
-    if (path === 'signup') return reply(200, openSession(await addUser({ ...body, metadata: body.data })));
-    if (path === 'recover') return reply(200, {});
-    if (path === 'logout') return noContent();
-    if (path === 'user') {
-      if (!id) return reply(401, { code: 'bad_jwt', message: 'invalid JWT' });
-      if (request.method === 'PUT') accounts.get(id).password = body.password;
-      return reply(200, accounts.get(id).user);
-    }
-    if (path.startsWith('admin/users/')) {
-      if (request.headers.get('apikey') !== secretKey) return reply(403, { code: 'not_admin', message: 'forbidden' });
-      const [, , target] = path.split('/');
-      if (!accounts.has(target)) return reply(404, { code: 'user_not_found', message: 'User not found' });
-      if (request.method === 'GET') return reply(200, accounts.get(target).user);
-      await db.query('delete from auth.users where id = $1', [target]);
-      accounts.delete(target);
-      return reply(200, {});
-    }
-    return reply(404, { message: path });
+  /** Lit le jeton d'une requête à la Data API. Comme Neon : aucun jeton valide, aucune réponse. */
+  const readClaims = async (request) => {
+    const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+    const { payload } = token ? await auth.api.verifyJWT({ body: { token } }) : { payload: null };
+    if (!payload) throw Object.assign(new Error('JWT invalid'), { code: 'PGRST301' });
+    return payload;
   };
 
   const rest = async (request, url, path, body) => {
+    const { role, sub } = await readClaims(request);
+    const userId = role === 'authenticated' ? sub : null;
     const params = [];
     const context = { fks, params };
     const filters = [...url.searchParams].filter(([key]) => !RESERVED.includes(key));
     const select = url.searchParams.get('select') ?? '*';
-    const run = (sql) => as(db, readUser(request), sql, params);
+    const run = (sql) => as(db, userId, sql, params);
     const order = url.searchParams.get('order')?.split(',').map((part) => {
       const [column, direction] = part.split('.');
       return `$T.${ident(column)} ${direction === 'desc' ? 'desc' : 'asc'}`;
@@ -227,39 +244,47 @@ export const createFakeSupabase = async (secretKey) => {
     return finish(await run(`with written as (${statement} returning ${returning}) ${buildSelect(context, { table, source: 'written', select, filters: [] })}`));
   };
 
-  const storage = async (request, path, bytes) => {
-    if (request.method === 'GET') {
-      const file = files.get(path.replace('object/public/avatars/', ''));
-      return file ? new Response(file, { headers: { 'Content-Type': 'image/webp' } }) : reply(404, { message: 'Object not found' });
+  /** Stockage : lecture publique, le reste exige une requête signée. */
+  const storage = async (request, url, bytes) => {
+    const name = decodeURIComponent(url.pathname.replace(/^\/avatars\/?/, ''));
+    const isSigned = request.headers.get('Authorization')?.startsWith('AWS4-HMAC-SHA256');
+    if (request.method === 'GET' && name) {
+      const file = files.get(name);
+      return file ? new Response(file.bytes, { headers: file.headers }) : new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 });
     }
-    const userId = readUser(request);
-    if (path === 'object/list/avatars') {
-      const { prefix } = JSON.parse(bytes.toString());
-      return reply(200, [...files.keys()].filter((name) => name.startsWith(`${prefix}/`)).map((name) => ({ name: name.split('/')[1] })));
+    if (!isSigned) return new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 });
+    if (request.method === 'GET') {
+      const keys = [...files.keys()].filter((key) => key.startsWith(url.searchParams.get('prefix')));
+      return new Response(`<ListBucketResult>${keys.map((key) => `<Contents><Key>${key}</Key></Contents>`).join('')}</ListBucketResult>`);
     }
     if (request.method === 'DELETE') {
-      const isAdmin = request.headers.get('apikey') === secretKey;
-      JSON.parse(bytes.toString()).prefixes.filter((name) => isAdmin || name.startsWith(`${userId}/`)).map((name) => files.delete(name));
-      return reply(200, []);
+      files.delete(name);
+      return noContent();
     }
-    const name = path.replace('object/avatars/', '');
-    // La vraie policy s'exécute : un autre dossier que le sien est refusé (42501)
-    await as(db, userId, `insert into storage.objects (bucket_id, name) values ('avatars', $1)`, [name]);
-    const form = await new Response(bytes, { headers: { 'Content-Type': request.headers.get('Content-Type') } }).formData();
-    files.set(name, Buffer.from(await form.get('').arrayBuffer()));
-    return reply(200, { Id: name, Key: `avatars/${name}` });
+    files.set(name, { bytes, headers: { 'Content-Type': request.headers.get('Content-Type'), 'Cache-Control': request.headers.get('Cache-Control') } });
+    return new Response(null);
+  };
+
+  /** Requête du pilote @neondatabase/serverless, avec les droits du propriétaire de la base. */
+  const runSql = async ({ query, params }) => {
+    const { rows, fields } = await db.query(query, params, { rowMode: 'array' });
+    const text = rows.map((row) => row.map((value) => (value === null ? null : String(value))));
+    return reply(200, { fields, rows: text, rowCount: rows.length, command: query.trim().split(/\s/)[0].toUpperCase(), rowAsArray: true });
   };
 
   const handle = async (request) => {
     const url = new URL(request.url);
-    const [, service, , ...parts] = url.pathname.split('/');
-    if (!['auth', 'rest', 'storage'].includes(service)) return null;
-    const path = parts.map(decodeURIComponent).join('/');
+    const { pathname } = url;
+    if (pathname.startsWith('/neondb/auth/')) return auth.handler(request);
+    // Boîte de réception locale : /mails?to=adresse
+    if (pathname === '/mails') return reply(200, mails.filter(({ to }) => to === url.searchParams.get('to')));
+    if (!['/neondb/rest/v1/', '/avatars', '/sql'].some((prefix) => pathname.startsWith(prefix))) return null;
     const bytes = Buffer.from(await request.arrayBuffer());
     try {
-      if (service === 'storage') return await storage(request, path, bytes);
+      if (pathname.startsWith('/avatars')) return await storage(request, url, bytes);
       const body = bytes.length ? JSON.parse(bytes.toString()) : null;
-      return service === 'auth' ? await auth(request, path, body) : await rest(request, url, path, body);
+      if (pathname === '/sql') return await runSql(body);
+      return await rest(request, url, pathname.replace('/neondb/rest/v1/', ''), body);
     } catch (error) {
       if (!error.code) console.error(error);
       return reply(HTTP_STATUS[error.code] ?? 400, { code: error.code ?? 'XX000', message: error.message, details: error.detail ?? null });

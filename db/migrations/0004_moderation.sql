@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 0004_moderation_storage.sql · Signalements (modération) et avatars (Storage).
+-- 0004_moderation.sql · Signalements (modération).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- Un signalement vise UN article OU UN commentaire.
@@ -21,7 +21,7 @@ create index reports_post_idx on public.reports (post_id);
 create index reports_comment_idx on public.reports (comment_id);
 create index reports_open_idx on public.reports (created_at) where status = 'open';
 
-revoke all on public.reports from anon, authenticated;
+revoke all on public.reports from anonymous, authenticated;
 grant select, insert (post_id, comment_id, reason, details), update (status)
   on public.reports to authenticated;
 
@@ -41,18 +41,3 @@ create policy "reports : je signale ce que je peux lire" on public.reports
 create policy "reports : seul un admin traite" on public.reports
   for update to authenticated
   using ((select private.is_admin())) with check ((select private.is_admin()));
-
--- Bucket des avatars : public en lecture par URL, WebP seulement, 300 Ko au plus.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('avatars', 'avatars', true, 307200, array['image/webp']);
-
--- Chacun n'agit que dans le dossier qui porte son identifiant.
-create policy "avatars : je vois mon dossier" on storage.objects
-  for select to authenticated
-  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy "avatars : j'écris dans mon dossier" on storage.objects
-  for insert to authenticated
-  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
-create policy "avatars : je supprime dans mon dossier" on storage.objects
-  for delete to authenticated
-  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);

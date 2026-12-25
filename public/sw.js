@@ -1,5 +1,5 @@
 // Service worker : le site reste ouvrable hors ligne.
-// Règle : on ne touche JAMAIS aux requêtes vers Supabase ni vers /api/, donc aucune réponse
+// Règle : on ne touche JAMAIS aux requêtes vers /api/ (base, connexion, compte), donc aucune réponse
 // authentifiée n'entre dans ce cache. Les articles lus sont gardés par src/lib/offline.js.
 const CACHE = 'feuillet-shell-v1';
 const OFFLINE_PAGE = '/hors-ligne.html';

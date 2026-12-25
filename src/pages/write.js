@@ -6,7 +6,7 @@ import { clearFieldErrors, fill, qs, qsa, setBusy, showFieldError } from '../lib
 import { AppError, translateError, unwrap } from '../lib/errors.js';
 import { countWords, debounce, formatTime, plural } from '../lib/format.js';
 import { renderMarkdown } from '../lib/markdown.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl, postUrl } from '../lib/url.js';
 
 const FIELDS = 'id, author_id, title, excerpt, body, slug, status, updated_at, topics:post_topics(topic_slug, position)';
@@ -35,7 +35,7 @@ const M = {
    * @throws {AppError} Si l'article est introuvable ou appartient à quelqu'un d'autre.
    */
   async load(id) {
-    const post = unwrap(await supabase.from('posts').select(FIELDS).eq('id', id).maybeSingle());
+    const post = unwrap(await db.from('posts').select(FIELDS).eq('id', id).maybeSingle());
     if (!post) throw new AppError('Cet article est introuvable.', { code: 'not_found' });
     // Lire n'est pas modifier : l'article publié d'un autre est lisible, la base refuserait l'écriture
     if (post.author_id !== M.user.id) throw new AppError('Cet article appartient à un autre carnet : vous ne pouvez pas le modifier.', { code: '42501' });
@@ -50,7 +50,7 @@ const M = {
   get url() { return postUrl(M.user.username, M.saved.slug); },
 
   /** @returns {Promise<{ slug: string, label: string }[]>} Sujets proposés. */
-  async loadTopics() { return unwrap(await supabase.from('topics').select('slug, label').order('position')); },
+  async loadTopics() { return unwrap(await db.from('topics').select('slug, label').order('position')); },
 
   /**
    * Enregistre l'article puis ses sujets.
@@ -64,7 +64,7 @@ const M = {
     if (M.saved && (M.isPublished || M.saved.title === row.title)) row.slug = M.saved.slug;
     const saved = await M.write(row, MAX_SLUG_ATTEMPTS);
     M.saved = { ...M.saved, ...saved };
-    unwrap(await supabase.rpc('set_post_topics', { target_post: saved.id, slugs: post.topics }));
+    unwrap(await db.rpc('set_post_topics', { target_post: saved.id, slugs: post.topics }));
     M.isDirty = false;
   },
 
@@ -76,7 +76,7 @@ const M = {
    * @returns {Promise<object>} Ligne enregistrée.
    */
   async write(row, attempts) {
-    const table = supabase.from('posts');
+    const table = db.from('posts');
     const query = M.saved ? table.update(row).eq('id', M.saved.id) : table.insert(row);
     const { data, error } = await query.select('id, title, slug, status, updated_at');
     if (error?.code === '23505' && attempts > 1) {
@@ -91,7 +91,7 @@ const M = {
 
   /** @returns {Promise<void>} */
   async remove() {
-    const rows = unwrap(await supabase.from('posts').delete().eq('id', M.saved.id).select('id'));
+    const rows = unwrap(await db.from('posts').delete().eq('id', M.saved.id).select('id'));
     if (!rows.length) throw new AppError('L’article n’a pas pu être supprimé.', { code: '42501' });
     M.isDirty = false;
   },

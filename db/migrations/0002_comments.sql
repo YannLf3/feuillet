@@ -60,18 +60,18 @@ create trigger comments_limit_rate
   for each row execute function private.limit_comment_rate();
 
 revoke execute on function private.sync_comments_count(), private.limit_comment_rate()
-  from public, anon, authenticated;
+  from public, anonymous, authenticated;
 
 -- Couche 1 · GRANT : ni modification, ni choix de l'auteur.
-revoke all on public.comments from anon, authenticated;
-grant select on public.comments to anon, authenticated;
+revoke all on public.comments from anonymous, authenticated;
+grant select on public.comments to anonymous, authenticated;
 grant insert (post_id, body), delete on public.comments to authenticated;
 
 -- Couche 2 · RLS
 alter table public.comments enable row level security;
 
 create policy "comments : lecture sur un article publié" on public.comments
-  for select to anon, authenticated
+  for select to anonymous, authenticated
   using (exists (select 1 from public.posts p where p.id = post_id and p.status = 'published'));
 create policy "comments : j'écris sur un article publié" on public.comments
   for insert to authenticated

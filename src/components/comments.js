@@ -2,7 +2,7 @@ import { Comment } from '../domain/Comment.js';
 import { clearFieldErrors, fill, qs, qsa, readTemplate, setBusy, showFieldError } from '../lib/dom.js';
 import { AppError, unwrap } from '../lib/errors.js';
 import { formatDate, timeAgo } from '../lib/format.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl, profileUrl } from '../lib/url.js';
 import { avatar } from './avatar.js';
 import { notice } from './notice.js';
@@ -23,7 +23,7 @@ const M = {
    * @returns {Promise<{ comments: object[], isLast: boolean }>} Commentaires, du plus ancien au plus récent.
    */
   async next() {
-    const rows = unwrap(await supabase.from('comments').select(FIELDS).eq('post_id', M.post.id)
+    const rows = unwrap(await db.from('comments').select(FIELDS).eq('post_id', M.post.id)
       .order('created_at').order('id').range(M.offset, M.offset + PAGE_SIZE - 1));
     M.offset += rows.length;
     return { comments: rows.map(M.withRights), isLast: rows.length < PAGE_SIZE };
@@ -46,7 +46,7 @@ const M = {
   async add(formData) {
     // Comment et Post partagent setBody() et le contrat validate() / toRow() (polymorphisme)
     const row = Comment.fromForm(formData, M.post.id).validate().toRow();
-    const comment = unwrap(await supabase.from('comments').insert(row).select(FIELDS).single());
+    const comment = unwrap(await db.from('comments').insert(row).select(FIELDS).single());
     M.count += 1;
     M.offset += 1;
     return M.withRights(comment);
@@ -58,7 +58,7 @@ const M = {
    * @throws {AppError} Si la RLS a écarté la ligne (zéro ligne, sans erreur).
    */
   async remove(id) {
-    const rows = unwrap(await supabase.from('comments').delete().eq('id', id).select('id'));
+    const rows = unwrap(await db.from('comments').delete().eq('id', id).select('id'));
     if (!rows.length) throw new AppError('Vous ne pouvez pas supprimer ce commentaire.', { code: '42501' });
     M.count -= 1;
     M.offset -= 1;

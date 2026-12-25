@@ -1,6 +1,6 @@
 import { qsa } from '../lib/dom.js';
 import { translateError } from '../lib/errors.js';
-import { supabase } from '../lib/supabase.js';
+import { db } from '../lib/db.js';
 import { loginUrl } from '../lib/url.js';
 import { notice } from './notice.js';
 
@@ -62,7 +62,7 @@ const M = {
    * @returns {Promise<void>}
    */
   async send(id, liked) {
-    const table = supabase.from('likes');
+    const table = db.from('likes');
     const { error } = liked
       ? await table.insert({ post_id: id })
       : await table.delete().eq('post_id', id);

@@ -1,28 +1,34 @@
 import { siteHeader } from '../components/site-header.js';
+import { auth, getSessionUser } from '../lib/auth.js';
+import { db } from '../lib/db.js';
 import { clearFieldErrors, qs, qsa, setBusy, showFieldError } from '../lib/dom.js';
 import { translateError, unwrap, ValidationError } from '../lib/errors.js';
-import { supabase } from '../lib/supabase.js';
 import { safeNext, USERNAME_PATTERN } from '../lib/url.js';
 
 const MIN_PASSWORD = 12;
+/** Pseudo et nom choisis à l'inscription, gardés dans cet onglet jusqu'à la confirmation de l'adresse. */
+const PENDING_PROFILE = 'feuillet-pending-profile';
 
-/** Modèle : validation et appels à Supabase Auth. */
+/** Modèle : validation, connexion et création du profil. */
 const M = {
   /** Modes acceptés dans ?mode= ; toute autre valeur ouvre la connexion. */
-  MODES: ['login', 'signup', 'forgot', 'recovery'],
+  MODES: ['login', 'signup', 'verify', 'profile', 'forgot', 'recovery'],
+  /** Jeton du lien « mot de passe oublié ». */
+  resetToken: '',
+  /** Identifiants en attente de confirmation : en mémoire seulement, jamais écrits. */
+  credentials: null,
 
   /**
    * @param {Location} location - Adresse courante.
-   * @returns {{ mode: string, next: string, linkError: string }} État demandé par l'URL.
+   * @returns {{ mode: string, next: string, token: string }} État demandé par l'URL.
    */
-  readUrl({ search, hash, origin }) {
+  readUrl({ search, origin }) {
     const params = new URLSearchParams(search);
     const mode = params.get('mode');
     return {
       mode: M.MODES.includes(mode) ? mode : 'login',
       next: safeNext(params.get('next'), origin),
-      // Un lien d'e-mail expiré revient avec son erreur dans le fragment
-      linkError: new URLSearchParams(hash.slice(1)).get('error_code') ?? '',
+      token: params.get('token') ?? '',
     };
   },
 
@@ -50,56 +56,136 @@ const M = {
     return password;
   },
 
-  /** Une action par formulaire. Chacune renvoie un message à afficher, ou null pour rediriger. */
+  /**
+   * @param {FormData} formData - Formulaire.
+   * @returns {{ username: string, display_name: string }} Profil à créer.
+   * @throws {ValidationError} Si une valeur ne convient pas.
+   */
+  readProfile(formData) {
+    const displayName = String(formData.get('display_name')).trim();
+    const username = String(formData.get('username')).trim();
+    if (!displayName) throw new ValidationError('Indiquez le nom affiché sur votre carnet.', 'display_name');
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new ValidationError('3 à 24 caractères : lettres minuscules sans accent, chiffres ou tirets bas.', 'username');
+    }
+    return { username, display_name: displayName };
+  },
+
+  /**
+   * Profil choisi à l'inscription et pas encore créé.
+   * @returns {{ username: string, display_name: string }|null} Profil, ou null.
+   */
+  pendingProfile() { return JSON.parse(sessionStorage.getItem(PENDING_PROFILE)); },
+
+  /**
+   * Crée le profil de la personne connectée. La base pose elle-même l'identifiant et le rôle.
+   * @param {{ username: string, display_name: string }} profile - Profil.
+   * @returns {Promise<void>}
+   */
+  async createProfile(profile) {
+    const { error } = await db.from('profiles').insert(profile);
+    // Second envoi du même formulaire : le profil existe déjà, rien à refaire
+    const exists = error?.code === '23505' && error.message.includes('profiles_pkey');
+    if (error?.code === '23505' && !exists) throw new ValidationError('Ce pseudo est déjà pris.', 'username');
+    if (!exists) unwrap({ data: null, error });
+    sessionStorage.removeItem(PENDING_PROFILE);
+  },
+
+  /**
+   * Termine une inscription dont la session est ouverte.
+   * @returns {Promise<Outcome>} null, ou le choix d'un pseudo s'il manque ou vient d'être pris.
+   */
+  async finishSignup() {
+    const profile = M.pendingProfile();
+    if (!profile) return { mode: 'profile', message: '' };
+    try {
+      await M.createProfile(profile);
+      return null;
+    } catch (error) {
+      if (error.field === 'username') return { mode: 'profile', message: `${error.message} Choisissez-en un autre.`, isError: true };
+      throw error;
+    }
+  },
+
+  /**
+   * Une action par formulaire, plus le renvoi du code.
+   * @typedef {{ mode?: string, message: string, isError?: boolean }|null} Outcome
+   * Écran et message à afficher ensuite, ou null pour rediriger.
+   */
   ACTIONS: {
-    /** @param {FormData} formData - Formulaire. @returns {Promise<string|null>} */
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
     async login(formData) {
       const email = M.readEmail(formData);
       const password = String(formData.get('password'));
       if (!password) throw new ValidationError('Saisissez votre mot de passe.', 'password');
-      unwrap(await supabase.auth.signInWithPassword({ email, password }));
-      return null;
+      try {
+        await auth.signIn({ email, password });
+        return null;
+      } catch (error) {
+        if (error.code !== 'EMAIL_NOT_VERIFIED') throw error;
+        M.credentials = { email, password };
+        await auth.sendCode(email);
+        return { mode: 'verify', message: error.message };
+      }
     },
 
-    /** @param {FormData} formData - Formulaire. @param {string} next - Destination. @returns {Promise<string|null>} */
-    async signup(formData, next) {
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async signup(formData) {
       const email = M.readEmail(formData);
-      const displayName = String(formData.get('display_name')).trim();
-      const username = String(formData.get('username')).trim();
-      if (!displayName) throw new ValidationError('Indiquez le nom affiché sur votre carnet.', 'display_name');
-      if (!USERNAME_PATTERN.test(username)) {
-        throw new ValidationError('3 à 24 caractères : lettres minuscules sans accent, chiffres ou tirets bas.', 'username');
-      }
+      const profile = M.readProfile(formData);
       const password = M.readNewPassword(formData);
       if (!formData.get('terms')) throw new ValidationError('Acceptez les conditions pour créer votre carnet.', 'terms');
       // Confort : un message clair avant l'envoi. La contrainte UNIQUE reste la garantie.
-      const taken = unwrap(await supabase.from('profiles').select('id').eq('username', username).maybeSingle());
+      const taken = unwrap(await db.from('profiles').select('id').eq('username', profile.username).maybeSingle());
       if (taken) throw new ValidationError('Ce pseudo est déjà pris.', 'username');
-      const { session } = unwrap(await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { username, display_name: displayName }, emailRedirectTo: new URL(next, location.origin).href },
-      }));
-      // Même message si l'adresse est déjà inscrite : on ne révèle pas qui possède un compte
-      return session ? null : 'Vérifiez votre boîte mail : un lien vous attend pour confirmer votre adresse.';
+      sessionStorage.setItem(PENDING_PROFILE, JSON.stringify(profile));
+      if (await auth.signUp({ email, password, name: profile.display_name })) return M.finishSignup();
+      M.credentials = { email, password };
+      return { mode: 'verify', message: 'Un code vient de vous être envoyé par e-mail.' };
     },
 
-    /** @param {FormData} formData - Formulaire. @returns {Promise<string>} */
-    async forgot(formData) {
-      const redirectTo = `${location.origin}/auth.html?mode=recovery`;
-      unwrap(await supabase.auth.resetPasswordForEmail(M.readEmail(formData), { redirectTo }));
-      return 'Si un compte existe avec cette adresse, un lien vient de lui être envoyé.';
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async verify(formData) {
+      const email = M.readEmail(formData);
+      const otp = String(formData.get('code')).replace(/\s/g, '');
+      if (!/^\d{4,8}$/.test(otp)) throw new ValidationError('Recopiez les chiffres reçus par e-mail.', 'code');
+      const isOpen = await auth.verifyEmail({ email, otp });
+      if (!isOpen && M.credentials?.email !== email) {
+        return { mode: 'login', message: 'Adresse confirmée. Connectez-vous pour continuer.' };
+      }
+      if (!isOpen) await auth.signIn(M.credentials);
+      return M.finishSignup();
     },
 
-    /** @param {FormData} formData - Formulaire. @returns {Promise<null>} */
-    async recovery(formData) {
-      unwrap(await supabase.auth.updateUser({ password: M.readNewPassword(formData) }));
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async resend(formData) {
+      await auth.sendCode(M.readEmail(formData));
+      return { message: 'Si cette adresse attend une confirmation, un nouveau code vient de partir.' };
+    },
+
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async profile(formData) {
+      await M.createProfile(M.readProfile(formData));
       return null;
+    },
+
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async forgot(formData) {
+      await auth.requestReset(M.readEmail(formData), `${location.origin}/auth.html?mode=recovery`);
+      return { message: 'Si un compte existe avec cette adresse, un lien vient de lui être envoyé.' };
+    },
+
+    /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
+    async recovery(formData) {
+      await auth.resetPassword({ token: M.resetToken, newPassword: M.readNewPassword(formData) });
+      // L'ancienne session ne survit pas au changement de mot de passe
+      if (getSessionUser()) await auth.signOut();
+      return { mode: 'login', message: 'Mot de passe changé. Connectez-vous avec le nouveau.' };
     },
   },
 };
 
-/** Vue : quatre formulaires, un seul visible. */
+/** Vue : six formulaires, un seul visible. */
 const V = {
   root: qs('#auth'),
 
@@ -107,6 +193,8 @@ const V = {
   TEXTS: {
     login: { page: 'Connexion', title: 'Bienvenue sur Feuillet', intro: 'Retrouvez vos auteurs et votre carnet.' },
     signup: { page: 'Inscription', title: 'Ouvrez votre carnet', intro: 'Quelques lignes, et votre espace d’écriture est prêt.' },
+    verify: { page: 'Confirmation', title: 'Confirmez votre adresse', intro: 'Recopiez le code reçu par e-mail. Il est valable cinq minutes.' },
+    profile: { page: 'Votre carnet', title: 'Nommez votre carnet', intro: 'Dernière étape : le nom et l’adresse publique de votre carnet.' },
     forgot: { page: 'Mot de passe oublié', title: 'Mot de passe oublié', intro: 'Indiquez votre adresse : nous vous enverrons un lien pour en choisir un nouveau.' },
     recovery: { page: 'Nouveau mot de passe', title: 'Nouveau mot de passe', intro: 'Choisissez le mot de passe qui remplacera l’ancien.' },
   },
@@ -132,6 +220,17 @@ const V = {
       return tab;
     });
     V.renderMessage('');
+  },
+
+  /**
+   * Reprend dans un formulaire ce qui a déjà été saisi.
+   * @param {string} mode - Formulaire.
+   * @param {Record<string, string>} values - Valeurs par nom de champ.
+   * @returns {void}
+   */
+  prefill(mode, values) {
+    const { elements } = qs(`[data-panel="${mode}"]`, V.root);
+    Object.entries(values).map(([name, value]) => { elements[name].value = value; });
   },
 
   /**
@@ -169,7 +268,7 @@ const V = {
   },
 
   /**
-   * Un seul écouteur submit et un seul écouteur click pour les quatre formulaires.
+   * Un seul écouteur submit et un seul écouteur click pour tous les formulaires.
    * @param {(form: HTMLFormElement, button: HTMLButtonElement) => void} onSubmit - Envoi.
    * @param {(mode: string) => void} onMode - Changement de mode.
    * @returns {void}
@@ -200,33 +299,48 @@ const C = {
 
   /** @returns {Promise<void>} */
   async init() {
-    const { mode, next, linkError } = M.readUrl(location);
+    const { mode, next, token } = M.readUrl(location);
     C.next = next;
-    V.render(mode);
+    M.resetToken = token;
+    C.handleMode(mode);
     V.bind(C.handleSubmit, C.handleMode);
     const user = await siteHeader.init();
     if (mode === 'recovery') {
-      // Le lien de l'e-mail ouvre une session ; sans elle, il a expiré
-      if (!user) {
-        C.handleMode('forgot');
-        V.renderMessage('Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.', true);
-      }
-      return;
-    }
-    if (user) location.replace(next);
-    else if (linkError) V.renderMessage(translateError({ code: linkError }).message, true);
+      // Un lien expiré revient sans jeton
+      if (!token) C.show({ mode: 'forgot', message: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.', isError: true });
+    } else if (user?.username) location.replace(next);
+    else if (user) C.handleMode('profile');
+    else if (mode === 'profile') C.handleMode('login');
   },
 
   /**
+   * Affiche un formulaire et le reflète dans l'adresse, sans y laisser le jeton du lien reçu.
    * @param {string} mode - Mode choisi.
    * @returns {void}
    */
   handleMode(mode) {
     const params = new URLSearchParams(location.search);
-    if (mode === 'login') params.delete('mode');
-    else params.set('mode', mode);
+    ['mode', 'token', 'error'].map((name) => params.delete(name));
+    if (mode !== 'login') params.set('mode', mode);
     history.replaceState(null, '', `/auth.html${params.size ? `?${params}` : ''}`);
     V.render(mode);
+    if (mode === 'verify' && M.credentials) V.prefill(mode, { email: M.credentials.email });
+    if (mode === 'profile') V.prefill(mode, M.pendingProfile() ?? {});
+  },
+
+  /**
+   * Passe à l'écran suivant avec son message.
+   * @param {{ mode?: string, message: string, isError?: boolean }} outcome - Résultat d'une action.
+   * @returns {void}
+   */
+  show({ mode, message, isError = false }) {
+    if (mode) {
+      C.handleMode(mode);
+      // Le formulaire précédent a disparu : le focus part au premier champ à remplir du suivant
+      const inputs = qsa(`[data-panel="${mode}"] input`, V.root);
+      (inputs.find((input) => !input.value) ?? inputs[0]).focus();
+    }
+    V.renderMessage(message, isError);
   },
 
   /**
@@ -242,13 +356,13 @@ const C = {
     V.renderMessage('');
     setBusy(button, true);
     try {
-      const message = await M.ACTIONS[form.dataset.panel](new FormData(form), C.next);
-      if (message === null) {
+      const outcome = await M.ACTIONS[button.dataset.action ?? form.dataset.panel](new FormData(form));
+      if (outcome === null) {
         location.replace(C.next);
         return;
       }
-      form.reset();
-      V.renderMessage(message);
+      if (outcome.mode) form.reset();
+      C.show(outcome);
     } catch (error) {
       V.renderError(form, translateError(error));
     }

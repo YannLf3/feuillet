@@ -18,6 +18,18 @@
     {
       "source": "/rss.xml",
       "destination": "/api/rss"
+    },
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://auth.a-remplacer.invalid/neondb/auth/:path*"
+    },
+    {
+      "source": "/api/rest/:path*",
+      "destination": "https://data.a-remplacer.invalid/neondb/rest/v1/:path*"
+    },
+    {
+      "source": "/avatars/:path*",
+      "destination": "https://storage.a-remplacer.invalid/avatars/:path*"
     }
   ],
   "headers": [
@@ -26,7 +38,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: https://luzzaltoyzamdhgqdomn.supabase.co; connect-src 'self' https://luzzaltoyzamdhgqdomn.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",

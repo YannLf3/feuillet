@@ -63,10 +63,12 @@ describe('URL', () => {
 
 describe('erreurs', () => {
   it('traduit les codes connus et garde un message par défaut', () => {
-    expect(translateError({ code: 'invalid_credentials' }).message).toBe('E-mail ou mot de passe incorrect.');
+    expect(translateError({ code: 'INVALID_EMAIL_OR_PASSWORD' }).message).toBe('E-mail ou mot de passe incorrect.');
     expect(translateError(new TypeError('Failed to fetch')).code).toBe('network');
     expect(translateError({ code: 'P0001', message: 'comment_rate_limit' }).field).toBe('body');
     expect(translateError({ code: 'XX000', message: 'détail interne' }).message).not.toContain('détail');
+    // Le client PostgREST range le code d'une AppError levée pendant l'envoi : le message doit survivre
+    expect(translateError({ code: 'network', message: 'AppError: Connexion impossible' }).message).toMatch(/réseau/);
     expect(unwrap({ data: 1, error: null })).toBe(1);
     expect(caught(() => unwrap({ data: null, error: { code: '42501' } }))).toBeInstanceOf(AppError);
   });
