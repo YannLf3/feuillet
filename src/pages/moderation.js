@@ -6,11 +6,13 @@ import { formatDate, plural } from '../lib/format.js';
 import { db } from '../lib/db.js';
 import { loginUrl, postUrl } from '../lib/url.js';
 
-/** Modèle : les signalements ouverts. Chaque droit est vérifié par la RLS, pas ici. */
+/** Modèle : les demandes de carnet et les signalements ouverts. Chaque droit est vérifié par la RLS, pas ici. */
 const M = {
   user: null,
   /** @type {object[]} */
   reports: [],
+  /** @type {{ id: string, username: string, display_name: string, email: string, created_at: string }[]} */
+  signups: [],
 
   /** @returns {Promise<boolean>} Le compte est administrateur (affichage seulement). */
   async isAdmin() {
@@ -19,7 +21,28 @@ const M = {
   },
 
   /** @returns {Promise<void>} */
-  async load() {
+  async load() { await Promise.all([M.loadSignups(), M.loadReports()]); },
+
+  /** @returns {Promise<void>} */
+  async loadSignups() { M.signups = unwrap(await db.rpc('pending_signups')); },
+
+  /**
+   * @param {string} id - Demande.
+   * @param {string} answer - approve ou refuse (liste blanche).
+   * @returns {Promise<void>}
+   */
+  async answer(id, answer) {
+    const { error } = await db.rpc(answer === 'approve' ? 'approve_signup' : 'refuse_signup', { request_id: id });
+    if (error?.code === '23505') {
+      throw new AppError('Ce pseudo a été pris entre-temps. Refusez la demande : la personne pourra en choisir un autre.', { code: '23505' });
+    }
+    // Déjà traitée dans un autre onglet : la liste affichée est périmée
+    if (!error || error.code === 'P0002') await M.loadSignups();
+    unwrap({ data: null, error });
+  },
+
+  /** @returns {Promise<void>} */
+  async loadReports() {
     M.reports = unwrap(await db.from('reports')
       .select(`id, reason, details, created_at,
         reporter:profiles!reports_reporter_id_fkey(username),
@@ -45,7 +68,7 @@ const M = {
       const status = decision === 'resolved' ? 'resolved' : 'dismissed';
       unwrap(await db.from('reports').update({ status }).eq('id', id));
     }
-    await M.load();
+    await M.loadReports();
   },
 };
 
@@ -54,12 +77,32 @@ const V = {
   REASONS: { illegal: 'Contenu illicite', harassment: 'Harcèlement ou haine', spam: 'Publicité ou spam', other: 'Autre motif' },
 
   /**
+   * @param {{ signups: object[], reports: object[] }} queues - Demandes et signalements ouverts.
+   * @returns {void}
+   */
+  render({ signups, reports }) {
+    qs('#summary').textContent = `${plural(signups.length, 'demande')} et ${plural(reports.length, 'signalement')} à examiner.`;
+    qs('#queues').hidden = false;
+    V.renderSignups(signups);
+    V.renderReports(reports);
+  },
+
+  /**
+   * @param {object[]} signups - Demandes en attente.
+   * @returns {void}
+   */
+  renderSignups(signups) {
+    const template = readTemplate('tpl-signup');
+    qs('#signups').innerHTML = signups.map(({ id, username, display_name: name, email, created_at: date }) =>
+      fill(template, { id, username, name, email, date: formatDate(date) })).join('');
+  },
+
+  /**
    * @param {object[]} reports - Signalements ouverts.
    * @returns {void}
    */
-  render(reports) {
+  renderReports(reports) {
     const template = readTemplate('tpl-report');
-    qs('#summary').textContent = reports.length ? `${plural(reports.length, 'signalement')} à examiner.` : 'Aucun signalement à examiner.';
     qs('#reports').innerHTML = reports.map((report) => {
       const target = report.comment ?? report.post;
       // Contenu dépublié depuis : la RLS ne le montre plus, le signalement reste traitable
@@ -85,9 +128,12 @@ const V = {
    */
   renderBlocked(text) { qs('#summary').textContent = text; },
 
-  /** @returns {Promise<boolean>} true si la suppression est confirmée. */
-  confirmRemoval() {
-    const dialog = qs('#remove-dialog');
+  /**
+   * @param {string} id - Dialogue à ouvrir.
+   * @returns {Promise<boolean>} true si l'action est confirmée.
+   */
+  confirm(id) {
+    const dialog = qs(`#${id}`);
     dialog.returnValue = '';
     dialog.showModal();
     return new Promise((resolve) => {
@@ -99,13 +145,18 @@ const V = {
   focusTitle() { qs('#moderation-title').focus(); },
 
   /**
-   * @param {(id: number, decision: string) => void} handler - Handler du Contrôleur.
+   * @param {(id: number, decision: string) => void} onDecision - Signalement traité.
+   * @param {(id: string, answer: string) => void} onAnswer - Demande traitée.
    * @returns {void}
    */
-  bind(handler) {
+  bind(onDecision, onAnswer) {
+    qs('#signups').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-answer]');
+      if (button) onAnswer(button.closest('[data-signup]').dataset.signup, button.dataset.answer);
+    });
     qs('#reports').addEventListener('click', (event) => {
       const button = event.target.closest('[data-decision]');
-      if (button) handler(Number(button.closest('[data-report]').dataset.report), button.dataset.decision);
+      if (button) onDecision(Number(button.closest('[data-report]').dataset.report), button.dataset.decision);
     });
   },
 };
@@ -119,8 +170,8 @@ const C = {
     try {
       if (!(await M.isAdmin())) return V.renderBlocked('Cette page est réservée à la modération.');
       await M.load();
-      V.render(M.reports);
-      V.bind(C.handleDecision);
+      V.render(M);
+      V.bind(C.handleDecision, C.handleAnswer);
     } catch (error) {
       V.renderBlocked(translateError(error).message);
     }
@@ -133,15 +184,32 @@ const C = {
    * @returns {Promise<void>}
    */
   async handleDecision(id, decision) {
-    if (decision === 'remove' && !(await V.confirmRemoval())) return;
+    if (decision === 'remove' && !(await V.confirm('remove-dialog'))) return;
     try {
       await M.decide(id, decision);
-      V.render(M.reports);
+      V.render(M);
       V.focusTitle();
       notice.show('Décision enregistrée.');
     } catch (error) {
       notice.show(translateError(error).message, 'danger');
     }
+  },
+
+  /**
+   * @param {string} id - Demande.
+   * @param {string} answer - Réponse.
+   * @returns {Promise<void>}
+   */
+  async handleAnswer(id, answer) {
+    if (answer === 'refuse' && !(await V.confirm('refuse-dialog'))) return;
+    try {
+      await M.answer(id, answer);
+      notice.show(answer === 'approve' ? 'Carnet ouvert.' : 'Demande refusée, compte effacé.');
+    } catch (error) {
+      notice.show(translateError(error).message, 'danger');
+    }
+    V.render(M);
+    V.focusTitle();
   },
 };
 

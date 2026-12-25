@@ -8,6 +8,7 @@ Sous-traitants : Neon, filiale de Databricks (base de données, authentification
 | Traitement | Finalité | Base légale | Données | Durée | Accès |
 |---|---|---|---|---|---|
 | Compte | Se connecter | Exécution du service | E-mail, empreinte du mot de passe | Jusqu'à la suppression du compte | Neon |
+| Demande de carnet | Accepter ou refuser une inscription | Exécution du service | E-mail, nom, pseudo | Jusqu'à la réponse ; un refus efface le compte | Modération |
 | E-mails de connexion | Confirmer l'adresse, réinitialiser le mot de passe | Exécution du service | E-mail, contenu du message, date d'envoi | 30 jours (offre gratuite de Resend) | Resend |
 | Carnet public | Publier | Exécution du service | Pseudo, nom, biographie, photo, articles, commentaires, abonnements | Jusqu'à leur suppression | Public |
 | Brouillons | Préparer un texte | Exécution du service | Titre, texte | Jusqu'à leur suppression | L'auteur |

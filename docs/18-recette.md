@@ -57,9 +57,11 @@
 | R44 | O3 | Trois personnes écrivent et publient sans aide | Réussi en moins de cinq minutes | À faire |
 | R45 | — | 13 adresses sur le site en ligne, en visiteur et en rechargement direct | Aucune erreur | OK |
 | R46 | S03 | S'inscrire, fermer l'onglet, puis se connecter | Écran du code, puis choix du pseudo ; toute autre page y ramène | OK |
+| R48 | S03 | Demander un carnet, écrire avant la réponse, puis être accepté | Écran d'attente partout, API refusée ; carnet ouvert après l'accord | OK |
+| R49 | S20 | Refuser une demande en admin | Confirmation, compte effacé, message à la personne | OK |
 | R47 | S04 | Se déconnecter dans un onglet ; fermer la session depuis un autre appareil | L'autre onglet et l'autre appareil repassent en visiteur | OK |
 
-**44 cas OK, 3 à faire.** En ligne, les parcours d'un membre connecté restent à rejouer.
+**46 cas OK, 3 à faire.** En ligne, les parcours d'un membre connecté restent à rejouer.
 
 ### Anomalies trouvées et corrigées
 

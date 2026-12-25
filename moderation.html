@@ -12,15 +12,35 @@
   <main id="contenu" class="page py-10 md:py-12" tabindex="-1">
     <header class="flex flex-col gap-4">
       <p class="kicker">Modération</p>
-      <h1 class="text-display" id="moderation-title" tabindex="-1">Signalements</h1>
+      <h1 class="text-display" id="moderation-title" tabindex="-1">Demandes et signalements</h1>
       <p class="text-muted" id="summary" role="status">Chargement…</p>
     </header>
-    <ul class="mt-8 max-w-3xl" id="reports"></ul>
+    <div class="mt-10 flex max-w-3xl flex-col gap-12" id="queues" hidden>
+      <section aria-labelledby="signups-title">
+        <h2 class="text-title" id="signups-title">Demandes de carnet</h2>
+        <ul id="signups"></ul>
+      </section>
+      <section aria-labelledby="reports-title">
+        <h2 class="text-title" id="reports-title">Signalements</h2>
+        <ul id="reports"></ul>
+      </section>
+    </div>
   </main>
+  <template id="tpl-signup">
+    <li class="flex flex-col items-start gap-3 border-b border-line py-6" data-signup="{{id}}">
+      <p class="kicker">{{date}}</p>
+      <h3 class="text-title wrap-anywhere">{{name}} · @{{username}}</h3>
+      <p class="wrap-anywhere">{{email}}</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="button button--small button--primary" data-answer="approve" aria-label="Accepter @{{username}}">Accepter</button>
+        <button type="button" class="button button--small button--danger" data-answer="refuse" aria-label="Refuser @{{username}}">Refuser</button>
+      </div>
+    </li>
+  </template>
   <template id="tpl-report">
     <li class="flex flex-col items-start gap-3 border-b border-line py-6" data-report="{{id}}">
       <p class="kicker">{{kind}} · {{reason}} · {{date}}</p>
-      <h2 class="text-title wrap-anywhere"><a class="link" href="{{url}}">{{title}}</a></h2>
+      <h3 class="text-title wrap-anywhere"><a class="link" href="{{url}}">{{title}}</a></h3>
       <p class="whitespace-pre-line wrap-anywhere">{{content}}</p>
       <p class="help">Écrit par {{author}} · Signalé par {{reporter}}</p>
       <p class="help wrap-anywhere">{{details}}</p>
@@ -38,6 +58,16 @@
       <div class="dialog__actions">
         <button class="button" value="cancel" autofocus>Annuler</button>
         <button class="button button--danger" value="confirm">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="refuse-dialog" aria-labelledby="refuse-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="refuse-title">Refuser cette demande ?</h2>
+      <p class="text-muted">Le compte et l’adresse e-mail de cette personne seront effacés définitivement. Elle pourra refaire une demande.</p>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" autofocus>Annuler</button>
+        <button class="button button--danger" value="confirm">Refuser</button>
       </div>
     </form>
   </dialog>

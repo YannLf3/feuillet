@@ -8,14 +8,14 @@
 npm test
 ```
 
-Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
+Dernière exécution : **33 tests sur 33 réussis**, le 25 décembre 2026.
 
 ## 2. Résultats
 
 | ID | Ce que la base garantit | Couche |
 |---|---|---|
-| T01 | Chacun crée son profil, jamais celui d'un autre ni un rôle d'admin | GRANT + RLS |
-| T02 | Un pseudo pris ou invalide et un second profil sont refusés | Contrainte |
+| T01 | Personne ne crée de profil lui-même ; une demande acceptée donne un simple membre | GRANT + fonction |
+| T02 | Un pseudo invalide ou déjà demandé, et la demande d'un membre, sont refusés | Contrainte + RLS |
 | T03 | Personne ne change son rôle | GRANT |
 | T04 | Personne ne modifie le profil d'un autre | RLS |
 | T05 | Seul le serveur écrit l'avatar, dans le dossier de son propriétaire | GRANT + contrainte |
@@ -41,6 +41,12 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 | T25 | Personne ne lit les comptes ni les sessions de Neon Auth | GRANT |
 | T26 | Un admin supprime un article et ses commentaires | RLS |
 | T27 | Supprimer un compte efface tout, et corrige les compteurs des autres | Cascade |
+| T28 | Une demande n'est visible que de son auteur ; la file et les adresses, que de l'admin | RLS + fonction |
+| T29 | Seul un admin accepte ou refuse | Fonction |
+| T30 | Un compte en attente ne peut rien écrire | Clé étrangère |
+| T31 | Un pseudo pris entre-temps bloque l'acceptation sans perdre la demande | Transaction |
+| T32 | Un refus efface le compte, jamais celui d'un membre | Fonction |
+| T33 | Une adresse non confirmée ne peut pas faire de demande | RLS |
 
 ## 3. Fonctions serveur
 

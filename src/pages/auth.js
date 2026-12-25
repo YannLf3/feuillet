@@ -2,17 +2,17 @@ import { siteHeader } from '../components/site-header.js';
 import { auth, getSessionUser } from '../lib/auth.js';
 import { db } from '../lib/db.js';
 import { clearFieldErrors, qs, qsa, setBusy, showFieldError } from '../lib/dom.js';
-import { translateError, unwrap, ValidationError } from '../lib/errors.js';
+import { AppError, translateError, unwrap, ValidationError } from '../lib/errors.js';
 import { safeNext, USERNAME_PATTERN } from '../lib/url.js';
 
 const MIN_PASSWORD = 12;
 /** Pseudo et nom choisis à l'inscription, gardés dans cet onglet jusqu'à la confirmation de l'adresse. */
 const PENDING_PROFILE = 'feuillet-pending-profile';
 
-/** Modèle : validation, connexion et création du profil. */
+/** Modèle : validation, connexion et demande de carnet. */
 const M = {
   /** Modes acceptés dans ?mode= ; toute autre valeur ouvre la connexion. */
-  MODES: ['login', 'signup', 'verify', 'profile', 'forgot', 'recovery'],
+  MODES: ['login', 'signup', 'verify', 'profile', 'pending', 'forgot', 'recovery'],
   /** Jeton du lien « mot de passe oublié ». */
   resetToken: '',
   /** Identifiants en attente de confirmation : en mémoire seulement, jamais écrits. */
@@ -58,7 +58,7 @@ const M = {
 
   /**
    * @param {FormData} formData - Formulaire.
-   * @returns {{ username: string, display_name: string }} Profil à créer.
+   * @returns {{ username: string, display_name: string }} Profil demandé.
    * @throws {ValidationError} Si une valeur ne convient pas.
    */
   readProfile(formData) {
@@ -72,35 +72,53 @@ const M = {
   },
 
   /**
-   * Profil choisi à l'inscription et pas encore créé.
+   * Profil choisi à l'inscription et pas encore demandé.
    * @returns {{ username: string, display_name: string }|null} Profil, ou null.
    */
   pendingProfile() { return JSON.parse(sessionStorage.getItem(PENDING_PROFILE)); },
 
   /**
-   * Crée le profil de la personne connectée. La base pose elle-même l'identifiant et le rôle.
-   * @param {{ username: string, display_name: string }} profile - Profil.
+   * Confort : un message clair avant l'envoi. Les contraintes UNIQUE restent la garantie.
+   * @param {string} username - Pseudo voulu.
+   * @returns {Promise<void>}
+   * @throws {ValidationError} Si un carnet porte déjà ce pseudo.
+   */
+  async checkUsername(username) {
+    const taken = unwrap(await db.from('profiles').select('id').eq('username', username).maybeSingle());
+    if (taken) throw new ValidationError('Ce pseudo est déjà pris.', 'username');
+  },
+
+  /** @returns {Promise<boolean>} Vrai si la demande de la personne connectée attend une réponse. */
+  async hasRequest() {
+    return Boolean(unwrap(await db.from('signup_requests').select('id').maybeSingle()));
+  },
+
+  /**
+   * Demande un carnet pour la personne connectée. Seul un administrateur peut ensuite créer le profil.
+   * @param {{ username: string, display_name: string }} profile - Profil demandé.
    * @returns {Promise<void>}
    */
-  async createProfile(profile) {
-    const { error } = await db.from('profiles').insert(profile);
-    // Second envoi du même formulaire : le profil existe déjà, rien à refaire
-    const exists = error?.code === '23505' && error.message.includes('profiles_pkey');
+  async requestNotebook(profile) {
+    await M.checkUsername(profile.username);
+    const { error } = await db.from('signup_requests').insert(profile);
+    // Second envoi du même formulaire : la demande existe déjà, rien à refaire
+    const exists = error?.code === '23505' && error.message.includes('signup_requests_pkey');
     if (error?.code === '23505' && !exists) throw new ValidationError('Ce pseudo est déjà pris.', 'username');
+    if (error?.code === '42501') throw new AppError('Votre demande ne peut pas être envoyée. Déconnectez-vous, puis réessayez.', { code: error.code });
     if (!exists) unwrap({ data: null, error });
     sessionStorage.removeItem(PENDING_PROFILE);
   },
 
   /**
    * Termine une inscription dont la session est ouverte.
-   * @returns {Promise<Outcome>} null, ou le choix d'un pseudo s'il manque ou vient d'être pris.
+   * @returns {Promise<Outcome>} L'attente, ou le choix d'un pseudo s'il manque ou vient d'être pris.
    */
   async finishSignup() {
     const profile = M.pendingProfile();
     if (!profile) return { mode: 'profile', message: '' };
     try {
-      await M.createProfile(profile);
-      return null;
+      await M.requestNotebook(profile);
+      return { mode: 'pending', message: '' };
     } catch (error) {
       if (error.field === 'username') return { mode: 'profile', message: `${error.message} Choisissez-en un autre.`, isError: true };
       throw error;
@@ -108,7 +126,7 @@ const M = {
   },
 
   /**
-   * Une action par formulaire, plus le renvoi du code.
+   * Une action par formulaire, plus le renvoi du code et la déconnexion pendant l'attente.
    * @typedef {{ mode?: string, message: string, isError?: boolean }|null} Outcome
    * Écran et message à afficher ensuite, ou null pour rediriger.
    */
@@ -135,9 +153,7 @@ const M = {
       const profile = M.readProfile(formData);
       const password = M.readNewPassword(formData);
       if (!formData.get('terms')) throw new ValidationError('Acceptez les conditions pour créer votre carnet.', 'terms');
-      // Confort : un message clair avant l'envoi. La contrainte UNIQUE reste la garantie.
-      const taken = unwrap(await db.from('profiles').select('id').eq('username', profile.username).maybeSingle());
-      if (taken) throw new ValidationError('Ce pseudo est déjà pris.', 'username');
+      await M.checkUsername(profile.username);
       sessionStorage.setItem(PENDING_PROFILE, JSON.stringify(profile));
       if (await auth.signUp({ email, password, name: profile.display_name })) return M.finishSignup();
       M.credentials = { email, password };
@@ -165,8 +181,26 @@ const M = {
 
     /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
     async profile(formData) {
-      await M.createProfile(M.readProfile(formData));
-      return null;
+      await M.requestNotebook(M.readProfile(formData));
+      return { mode: 'pending', message: '' };
+    },
+
+    /** Relit la réponse de l'administrateur. @returns {Promise<Outcome>} */
+    async pending() {
+      const user = getSessionUser();
+      const profile = user && unwrap(await db.from('profiles').select('id').eq('id', user.id).maybeSingle());
+      if (profile) return null;
+      // La requête a pu révéler une session expirée
+      if (!getSessionUser()) return { mode: 'login', message: 'Votre session a expiré. Reconnectez-vous.' };
+      if (await M.hasRequest()) return { message: 'Votre demande attend encore une réponse.' };
+      await auth.signOut();
+      return { mode: 'login', message: 'Votre demande n’a pas été acceptée. Le compte et vos données ont été effacés.', isError: true };
+    },
+
+    /** @returns {Promise<Outcome>} */
+    async leave() {
+      await auth.signOut();
+      return { mode: 'login', message: 'Vous êtes déconnecté. Votre demande reste en attente.' };
     },
 
     /** @param {FormData} formData - Formulaire. @returns {Promise<Outcome>} */
@@ -185,16 +219,17 @@ const M = {
   },
 };
 
-/** Vue : six formulaires, un seul visible. */
+/** Vue : sept formulaires, un seul visible. */
 const V = {
   root: qs('#auth'),
 
   /** Titres de chaque mode. */
   TEXTS: {
     login: { page: 'Connexion', title: 'Bienvenue sur Feuillet', intro: 'Retrouvez vos auteurs et votre carnet.' },
-    signup: { page: 'Inscription', title: 'Ouvrez votre carnet', intro: 'Quelques lignes, et votre espace d’écriture est prêt.' },
+    signup: { page: 'Inscription', title: 'Demandez un carnet', intro: 'Feuillet est ouvert sur invitation : chaque demande est validée à la main.' },
     verify: { page: 'Confirmation', title: 'Confirmez votre adresse', intro: 'Recopiez le code reçu par e-mail. Il est valable cinq minutes.' },
-    profile: { page: 'Votre carnet', title: 'Nommez votre carnet', intro: 'Dernière étape : le nom et l’adresse publique de votre carnet.' },
+    profile: { page: 'Votre carnet', title: 'Nommez votre carnet', intro: 'Dernière étape avant l’envoi : le nom et l’adresse publique de votre carnet.' },
+    pending: { page: 'Demande envoyée', title: 'Votre demande est envoyée', intro: 'L’administrateur de Feuillet doit encore la valider. Revenez vous connecter plus tard : votre carnet s’ouvrira dès son accord.' },
     forgot: { page: 'Mot de passe oublié', title: 'Mot de passe oublié', intro: 'Indiquez votre adresse : nous vous enverrons un lien pour en choisir un nouveau.' },
     recovery: { page: 'Nouveau mot de passe', title: 'Nouveau mot de passe', intro: 'Choisissez le mot de passe qui remplacera l’ancien.' },
   },
@@ -309,8 +344,20 @@ const C = {
       // Un lien expiré revient sans jeton
       if (!token) C.show({ mode: 'forgot', message: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.', isError: true });
     } else if (user?.username) location.replace(next);
-    else if (user) C.handleMode('profile');
-    else if (mode === 'profile') C.handleMode('login');
+    else if (user) await C.resumeSignup();
+    else if (['profile', 'pending'].includes(mode)) C.handleMode('login');
+  },
+
+  /**
+   * Connectée mais sans carnet, la personne attend une réponse ou doit encore choisir son pseudo.
+   * @returns {Promise<void>}
+   */
+  async resumeSignup() {
+    try {
+      C.handleMode(await M.hasRequest() ? 'pending' : 'profile');
+    } catch (error) {
+      V.renderMessage(translateError(error).message, true);
+    }
   },
 
   /**
@@ -338,7 +385,7 @@ const C = {
       C.handleMode(mode);
       // Le formulaire précédent a disparu : le focus part au premier champ à remplir du suivant
       const inputs = qsa(`[data-panel="${mode}"] input`, V.root);
-      (inputs.find((input) => !input.value) ?? inputs[0]).focus();
+      (inputs.find((input) => !input.value) ?? inputs[0] ?? qs('#auth-title')).focus();
     }
     V.renderMessage(message, isError);
   },

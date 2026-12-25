@@ -11,7 +11,7 @@
   <main id="contenu" class="page grid gap-16 py-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:gap-28" tabindex="-1">
     <section class="flex flex-col gap-6" id="auth" aria-labelledby="auth-title">
       <p class="kicker">Ravi de vous retrouver</p>
-      <h1 class="text-display" id="auth-title">Bienvenue sur Feuillet</h1>
+      <h1 class="text-display" id="auth-title" tabindex="-1">Bienvenue sur Feuillet</h1>
       <p class="text-muted" id="auth-intro">Retrouvez vos auteurs et votre carnet.</p>
       <div class="tabs tabs--even" id="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
         <button type="button" class="tabs__tab" role="tab" id="tab-login" data-mode="login" aria-controls="auth-panel" aria-selected="true">Connexion</button>
@@ -38,8 +38,8 @@
         <p class="help">Après connexion, vous retrouverez la page que vous consultiez.</p>
         <div class="flex w-full flex-col gap-4 border-b border-line pt-4 pb-6">
           <h2 class="text-title">Pas encore de carnet ?</h2>
-          <button type="button" class="button button--wide" data-mode="signup">Passer à l’inscription</button>
-          <p class="help">Votre e-mail, un pseudo, un mot de passe d’au moins 12 caractères et l’acceptation des conditions d’utilisation suffisent pour créer votre carnet.</p>
+          <button type="button" class="button button--wide" data-mode="signup">Demander un carnet</button>
+          <p class="help">Votre e-mail, un pseudo, un mot de passe d’au moins 12 caractères et l’acceptation des conditions d’utilisation suffisent. L’administrateur valide ensuite chaque demande.</p>
         </div>
       </form>
 
@@ -75,7 +75,8 @@
           </div>
           <p class="field__error" id="signup-terms-error" role="alert"></p>
         </div>
-        <button type="submit" class="button button--primary button--wide">Créer mon carnet</button>
+        <p class="help">L’administrateur verra votre nom, votre pseudo et votre adresse e-mail pour vous reconnaître.</p>
+        <button type="submit" class="button button--primary button--wide">Envoyer ma demande</button>
       </form>
 
       <form class="flex flex-col items-start gap-6" id="verify" data-panel="verify" novalidate hidden>
@@ -107,7 +108,13 @@
           <p class="help" id="profile-username-help">L’adresse de votre carnet : 3 à 24 lettres minuscules, chiffres ou tirets bas.</p>
           <p class="field__error" id="profile-username-error" role="alert"></p>
         </div>
-        <button type="submit" class="button button--primary button--wide">Ouvrir mon carnet</button>
+        <button type="submit" class="button button--primary button--wide">Envoyer ma demande</button>
+      </form>
+
+      <form class="flex flex-col items-start gap-6" id="pending" data-panel="pending" novalidate hidden>
+        <p class="help">Aucun e-mail n’est envoyé quand la réponse arrive. Pour retirer votre demande, écrivez à l’adresse des <a class="link" href="/mentions-legales.html">mentions légales</a>.</p>
+        <button type="submit" class="button button--primary button--wide">Voir si ma demande est acceptée</button>
+        <button type="submit" class="button button--wide" data-action="leave">Me déconnecter</button>
       </form>
 
       <form class="flex flex-col items-start gap-6" id="forgot" data-panel="forgot" novalidate hidden>
