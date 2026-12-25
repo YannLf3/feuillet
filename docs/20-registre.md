@@ -3,11 +3,12 @@
 > Ce document n'est pas un avis juridique. À relire avec cnil.fr avant une ouverture au public.
 
 Responsable du traitement : l'éditeur du site, identifié dans `mentions-legales.html`.
-Sous-traitants : Neon, filiale de Databricks (base de données, authentification, fichiers, stockage à Francfort) et Vercel (hébergement du site, États-Unis).
+Sous-traitants : Neon, filiale de Databricks (base de données, authentification, fichiers, stockage à Francfort), Vercel (hébergement du site, États-Unis) et Resend, de Plus Five Five, Inc. (envoi des e-mails depuis l'Irlande, journaux aux États-Unis, clauses contractuelles types).
 
 | Traitement | Finalité | Base légale | Données | Durée | Accès |
 |---|---|---|---|---|---|
 | Compte | Se connecter | Exécution du service | E-mail, empreinte du mot de passe | Jusqu'à la suppression du compte | Neon |
+| E-mails de connexion | Confirmer l'adresse, réinitialiser le mot de passe | Exécution du service | E-mail, contenu du message, date d'envoi | 30 jours (offre gratuite de Resend) | Resend |
 | Carnet public | Publier | Exécution du service | Pseudo, nom, biographie, photo, articles, commentaires, abonnements | Jusqu'à leur suppression | Public |
 | Brouillons | Préparer un texte | Exécution du service | Titre, texte | Jusqu'à leur suppression | L'auteur |
 | Activité du lecteur | Retrouver ses lectures et ses goûts | Exécution du service | « J'aime », favoris, sujets, historique | Jusqu'à leur suppression | Le lecteur |
@@ -31,5 +32,5 @@ Un seul cookie, posé à la connexion : il porte la session, il est illisible pa
 
 ## Points à traiter avant une ouverture au public
 
-- Accepter l'accord de sous-traitance (DPA) de Neon et de Vercel.
+- Accepter l'accord de sous-traitance (DPA) de Neon, de Vercel et de Resend.
 - Confirmer les durées de conservation des journaux auprès des deux hébergeurs.
