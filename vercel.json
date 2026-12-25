@@ -21,7 +21,7 @@
     },
     {
       "source": "/api/auth/:path*",
-      "destination": "https://ep-wild-leaf-bhyklm8b.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/:path*"
+      "destination": "/api/auth?path=:path*"
     },
     {
       "source": "/api/rest/:path*",

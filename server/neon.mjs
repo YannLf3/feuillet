@@ -53,13 +53,20 @@ export const readAsVisitor = async (table, query, timeout = TIMEOUT) => {
 export const isSameOrigin = (request) => request.headers.get('Origin') === new URL(request.url).origin;
 
 /**
+ * Cookies de Neon Auth présents dans la requête : les autres cookies du site ne regardent pas Neon.
+ * @param {Request} request - Requête reçue.
+ * @returns {string} En-tête Cookie, vide si la personne n'est pas connectée.
+ */
+export const authCookies = (request) => (request.headers.get('Cookie') ?? '')
+  .split(/;\s*/).filter((part) => part.includes('neon-auth.')).join('; ');
+
+/**
  * Identifie la personne par son cookie de session, vérifié par Neon Auth et jamais par nous.
  * @param {Request} request - Requête reçue.
  * @returns {Promise<{ id: string, email: string }|null>} Personne connectée, ou null.
  */
 export const readUser = async (request) => {
-  // Les autres cookies du site ne regardent pas Neon
-  const cookie = (request.headers.get('Cookie') ?? '').split(/;\s*/).filter((part) => part.includes('neon-auth.')).join('; ');
+  const cookie = authCookies(request);
   if (!cookie) return null;
   // Sans cache : une session fermée est refusée tout de suite
   const response = await fetch(`${env('NEON_AUTH_BASE_URL')}/get-session?disableCookieCache=true`, {

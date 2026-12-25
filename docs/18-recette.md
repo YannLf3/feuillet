@@ -69,6 +69,7 @@
 | Un envoi de formulaire sans bouton provoquait une erreur | `setBusy` accepte l'absence de bouton |
 | Après un envoi, le focus clavier était perdu | Il revient au bouton |
 | Le contenu chargé poussait la suite de la page (CLS 0,22) | Hauteur réservée pendant le chargement |
+| En ligne, Neon Auth refusait les requêtes relayées par Vercel (`INVALID_HOSTNAME`) | Relais par `api/auth.mjs` ; la doublure locale refuse désormais comme Neon |
 | `role="tabpanel"` posé sur un `<form>` | Rôle porté par un conteneur |
 
 ## 3. Accessibilité (WCAG 2.1 AA)
@@ -121,8 +122,8 @@ Première visite de l'accueil : **216 Kio**, 20 requêtes, toutes vers le domain
 | Fuite de secret | Recherche d'une chaîne de connexion ou d'une clé dans les fichiers et l'historique Git : aucun résultat |
 | Open redirect | R15 ; `tests/lib.test.js`, « refuse toute destination externe » |
 | Vues trop bavardes | T06, T17, T21  |
-| CSRF | A01, A05 |
+| CSRF | A01, A05, A07, A08 |
 | Fichier piégé | A02 |
 | Spam | T19 ; confirmation d'e-mail à vérifier (R12) |
 
-Tests automatisés : **48 sur 48** (27 sur les droits, 6 sur les fonctions serveur, 15 sur le reste).
+Tests automatisés : **50 sur 50** (27 sur les droits, 8 sur les fonctions serveur, 15 sur le reste).

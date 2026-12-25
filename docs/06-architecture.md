@@ -27,7 +27,7 @@ flowchart LR
 
   subgraph VERCEL["Vercel"]
     CDN["CDN · fichiers statiques<br/>+ en-têtes HTTP (vercel.json : CSP…)"]
-    RW["Réécritures<br/>/api/auth · /api/rest · /avatars"]
+    RW["Réécritures<br/>/api/rest · /avatars"]
     FN["Fonctions api/*.mjs<br/>DATABASE_URL, clé de stockage"]
   end
 
@@ -41,13 +41,12 @@ flowchart LR
   end
 
   CDN -- "HTML + JS" --> FRONT
-  CK -. "joint par le navigateur" .-> RW
+  CK -. "joint par le navigateur" .-> FN
   FRONT -- "HTTPS · Bearer JWT" --> RW
-  FRONT -- "photo, suppression du compte" --> FN
-  RW --> AUTH
+  FRONT -- "connexion, photo, suppression du compte" --> FN
   RW --> REST
   RW -- "lecture seule" --> ST
-  FN -- "vérifie la session" --> AUTH
+  FN -- "relaie la connexion, vérifie la session" --> AUTH
   FN -- "requête signée" --> ST
   FN -- "propriétaire (hors RLS)" --> PG
   REST --> G
@@ -57,7 +56,7 @@ flowchart LR
 
 | Élément | Où il vit | Public ? | Droits obtenus |
 |---|---|---|---|
-| Cookie de session | Navigateur, `HttpOnly`, `Secure`, sur notre domaine | Illisible par le JavaScript | Obtenir un jeton de membre |
+| Cookie de session | Navigateur, `HttpOnly`, `Secure`, `SameSite=Lax`, sur notre domaine | Illisible par le JavaScript | Obtenir un jeton de membre |
 | Jeton de membre (JWT, 15 min) | `localStorage`, envoyé dans `Authorization: Bearer …` | Lisible par le JS de la page : **cible d'une XSS**, mais de courte durée | `authenticated` |
 | Jeton de visiteur (JWT) | `localStorage` et mémoire des fonctions | Oui, n'importe qui peut en demander un | `anonymous` |
 | `DATABASE_URL` | Variables d'env Vercel **des fonctions uniquement** | Non | Propriétaire de la base, **hors RLS** |
@@ -254,7 +253,7 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 | **IDOR** | Modifier l'article d'un autre en changeant l'`id` dans la requête | Policy UPDATE / DELETE `USING author_id = (select auth.uid())` : l'article d'un autre est invisible pour la requête, donc 0 ligne modifiée. Le front vérifie qu'une ligne est revenue. Ne **jamais** se fier à un `author_id` envoyé par le client. | RLS |
 | **Élévation de privilège** | Se donner le rôle admin via la console | `role` absent du `GRANT UPDATE` → `permission denied for column role`. Le rôle est lu en base par `private.is_admin()`, **jamais** dans le jeton. Il est aussi absent du `GRANT INSERT` (`DEFAULT 'member'`). Nommer un admin = SQL Editor uniquement. | GRANT |
 | **Mass assignment** | Envoyer `likes_count: 9999` avec une modification d'article | `likes_count` / `comments_count` absents du `GRANT UPDATE` → **toute** la requête est rejetée (`42501`). Les compteurs ne bougent que via T3 / T4 (`SECURITY DEFINER`) + `CHECK >= 0`. Côté front, envoyer un objet construit champ par champ, jamais le formulaire brut. | GRANT (+ contrainte/trigger) |
-| **CSRF** | Un autre site déclenche une suppression de compte avec le cookie de la victime | `api/account.mjs` et `api/avatar.mjs` refusent tout `Origin` différent du nôtre ; Neon Auth n'accepte que les domaines déclarés ; la Data API exige un en-tête `Authorization`, qu'un autre site ne peut pas fournir. La suppression demande en plus le mot de passe. | Fonction serveur |
+| **CSRF** | Un autre site déclenche une suppression de compte avec le cookie de la victime | le cookie est `SameSite=Lax` ; toutes nos fonctions qui modifient refusent un `Origin` différent du nôtre ; Neon Auth n'accepte que les domaines déclarés ; la Data API exige un en-tête `Authorization`, qu'un autre site ne peut pas fournir. La suppression demande en plus le mot de passe. | Fonction serveur |
 | **Fichier piégé** | Une « photo » contient du HTML ou un script | Le serveur relit les premiers octets, n'accepte qu'un WebP de 300 Ko au plus, choisit le nom et le type. `nosniff` et la CSP couvrent le reste. | Fonction serveur |
 | **Fuite de secret** | Un secret se retrouve dans le bundle ou dans Git | Secrets **uniquement** dans les variables d'env des fonctions Vercel, sans préfixe exposé au bundle (type `VITE_`). `.env` dans `.gitignore` + `.env.example` sans valeurs. Push protection / secret scanning GitHub activés. En cas de fuite : **révoquer et régénérer** la clé dans la console Neon tout de suite (réécrire l'historique Git ne suffit pas, elle a pu être copiée). | Fonction serveur |
 | **Open redirect** | `auth.html?next=https://site-pirate.example` | N'accepter qu'une destination de **même origine** : `let url = new URL(next, location.origin); if (url.origin !== location.origin) url = new URL('/', location.origin);` (bloque aussi `//pirate.example` et `javascript:`). En plus, liste des domaines de confiance dans Neon Auth pour les liens envoyés par email. | Front (+ config Auth) |
@@ -323,6 +322,7 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 | Fichier | Route | Rôle |
 |---|---|---|
 | `api/account.mjs` | `DELETE /api/account` | Vérifie session et mot de passe, efface photos et compte |
+| `api/auth.mjs` | `/api/auth/*` | Relaie neuf routes de Neon Auth, et rattache le cookie à notre domaine |
 | `api/avatar.mjs` | `PUT`, `DELETE /api/avatar` | Vérifie et range la photo, met le profil à jour |
 | `api/rss.mjs` | `/rss.xml` | Flux des articles récents, avec les droits d'un visiteur |
 | `server/neon.mjs` | — | Accès à Neon partagés par ces fonctions |

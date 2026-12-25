@@ -44,7 +44,7 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 
 ## 3. Fonctions serveur
 
-`tests/api.test.js` appelle les vraies fonctions contre la doublure locale de Neon (`scripts/fake-neon.js`). La connexion y passe par Better Auth, la bibliothèque qu'utilise Neon Auth. **6 tests sur 6 réussis.**
+`tests/api.test.js` appelle les vraies fonctions contre la doublure locale de Neon (`scripts/fake-neon.js`). La connexion y passe par Better Auth, la bibliothèque qu'utilise Neon Auth. **8 tests sur 8 réussis.**
 
 | ID | Ce que la fonction garantit |
 |---|---|
@@ -54,6 +54,8 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 | A04 | Le flux RSS ne contient aucun brouillon |
 | A05 | La suppression est refusée sans session, depuis un autre site ou avec un mauvais mot de passe |
 | A06 | La suppression efface compte, profil et photo, et ignore un identifiant glissé dans le corps |
+| A07 | La connexion pose un cookie `HttpOnly` et `SameSite=Lax`, sans domaine tiers |
+| A08 | Le relais refuse toute autre route, une autre méthode ou un autre site |
 
 ## 4. Contrôle du projet en ligne
 

@@ -16,7 +16,7 @@ Un carnet public par personne, pour écrire et lire sans publicité, sans pistag
 
 ## Pile technique
 
-HTML, JavaScript natif (MVC) et Tailwind CSS v4, compilés par Vite. Neon pour la base PostgreSQL, les comptes et les photos. Vercel pour l'hébergement et quatre fonctions.
+HTML, JavaScript natif (MVC) et Tailwind CSS v4, compilés par Vite. Neon pour la base PostgreSQL, les comptes et les photos. Vercel pour l'hébergement et cinq fonctions.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ Le site est sur <http://localhost:8888>, avec des articles d'exemple. Tout reste
 1. Créer le projet et le régler comme décrit dans [docs/19-exploitation.md](docs/19-exploitation.md#réglages-neon).
 2. Exécuter dans l'ordre les fichiers de `db/migrations/`, puis rafraîchir le cache de la Data API.
 3. Copier `.env.example` vers `.env` et le remplir.
-4. Mettre les trois adresses du projet dans les réécritures de `vercel.json`.
+4. Mettre les deux adresses du projet dans les réécritures de `vercel.json`.
 5. Lancer `npm run dev` (il faut la CLI Vercel : `npm i -g vercel`).
 
 Aucune variable n'est destinée au navigateur. `DATABASE_URL`, `NEON_STORAGE_KEY_ID` et `NEON_STORAGE_SECRET` sont des secrets : elles ne vont **jamais** dans Git ni derrière un préfixe `VITE_`.

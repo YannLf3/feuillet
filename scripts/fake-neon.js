@@ -275,7 +275,11 @@ export const createFakeNeon = async (origin) => {
   const handle = async (request) => {
     const url = new URL(request.url);
     const { pathname } = url;
-    if (pathname.startsWith('/neondb/auth/')) return auth.handler(request);
+    if (pathname.startsWith('/neondb/auth/')) {
+      // Comme Neon : une requête relayée par une réécriture de Vercel est refusée
+      if (request.headers.has('X-Forwarded-Host')) return reply(400, { error: 'Invalid hostname header', code: 'INVALID_HOSTNAME' });
+      return auth.handler(request);
+    }
     // Boîte de réception locale : /mails?to=adresse
     if (pathname === '/mails') return reply(200, mails.filter(({ to }) => to === url.searchParams.get('to')));
     if (!['/neondb/rest/v1/', '/avatars', '/sql'].some((prefix) => pathname.startsWith(prefix))) return null;

@@ -35,8 +35,9 @@ await build({ root: ROOT, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: 
 const neon = await createFakeNeon(ORIGIN);
 await seed(neon);
 
-const [account, avatar, rss, post] = (await Promise.all([
+const [account, auth, avatar, rss, post] = (await Promise.all([
   import('../api/account.mjs'),
+  import('../api/auth.mjs'),
   import('../api/avatar.mjs'),
   import('../api/rss.mjs'),
   import('../api/post.mjs'),
@@ -48,7 +49,7 @@ const headers = Object.fromEntries(rules.find(({ source }) => source === '/(.*)'
   // Sur localhost, HSTS forcerait le navigateur à passer en HTTPS
   .filter(([key]) => key !== 'Strict-Transport-Security'));
 
-/** Réécritures de vercel.json vers Neon : « /api/auth/ » → « /neondb/auth/ », servi ici par la doublure. */
+/** Réécritures de vercel.json vers Neon : « /api/rest/ » → « /neondb/rest/v1/ », servi ici par la doublure. */
 const proxies = rewrites.filter(({ destination }) => destination.startsWith('https://'))
   .map(({ source, destination }) => [source, new URL(destination).pathname].map((path) => path.replace(':path*', '')));
 
@@ -81,6 +82,7 @@ const serveStatic = async (pathname) => {
 const route = async (request) => {
   const { pathname } = new URL(request.url);
   if (pathname === '/api/account') return account.fetch(request);
+  if (pathname.startsWith('/api/auth/')) return auth.fetch(request);
   if (pathname === '/api/avatar') return avatar.fetch(request);
   if (pathname === '/rss.xml') return rss.fetch(request);
   const fromNeon = await neon.handle(new Request(toNeon(request.url), request));
@@ -91,8 +93,10 @@ const route = async (request) => {
 
 createServer(async (incoming, outgoing) => {
   const hasBody = !['GET', 'HEAD'].includes(incoming.method);
+  // Vercel ajoute cet en-tête à toute requête ; les appels de nos fonctions à la doublure n'y passent pas
+  const viaVercel = !/^\/(neondb|sql)/.test(incoming.url) && { 'x-forwarded-host': incoming.headers.host };
   const request = new Request(new URL(incoming.url, ORIGIN), {
-    method: incoming.method, headers: incoming.headers, ...(hasBody && { body: incoming, duplex: 'half' }),
+    method: incoming.method, headers: { ...incoming.headers, ...viaVercel }, ...(hasBody && { body: incoming, duplex: 'half' }),
   });
   const response = await route(request).catch((error) => {
     console.error(error);

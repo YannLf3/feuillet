@@ -1,7 +1,7 @@
 import { translateError } from './errors.js';
 
 /**
- * Connexion par Neon Auth (Better Auth), servie sous notre propre adresse (/api/auth, voir vercel.json).
+ * Connexion par Neon Auth (Better Auth), servie sous notre propre adresse (/api/auth, voir api/auth.mjs).
  * La session tient dans un cookie HttpOnly, illisible d'ici. Un cookie posé par le domaine de Neon
  * serait un cookie tiers, que Safari et Firefox bloquent.
  * Le navigateur ne garde qu'un jeton de quinze minutes, pour les requêtes à la base.
