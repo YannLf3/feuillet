@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Carnet — Feuillet</title>
+  <meta name="description" content="Un carnet public sur Feuillet, sans publicité.">
+  <script type="module" src="/src/pages/profile.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page py-10 md:py-12" tabindex="-1">
+    <div id="missing" class="flex flex-col items-start gap-5 py-10" hidden>
+      <p class="kicker">Introuvable</p>
+      <h1 class="text-display" id="missing-title">Ce carnet n’existe pas.</h1>
+      <p class="text-muted" id="missing-text">Le pseudo a peut-être changé, ou l’adresse est incomplète.</p>
+      <a class="button button--primary" href="/">Retour au fil</a>
+    </div>
+    <div class="grid gap-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16" id="profile">
+      <section class="flex min-h-96 flex-col items-start gap-5" id="identity" aria-label="Auteur"></section>
+      <div class="min-w-0">
+        <h1 class="text-display wrap-anywhere" id="notebook-title">Carnet</h1>
+        <p class="help mt-4">Articles publiés · Les plus récents d’abord</p>
+        <h2 class="sr-only">Articles</h2>
+        <!-- include: post-list -->
+        <section class="mt-16 border-b border-line pb-8 md:px-6" id="private" aria-labelledby="private-title" hidden>
+          <h2 class="text-title" id="private-title">Votre espace privé</h2>
+          <p class="kicker mt-3">Visible uniquement par vous</p>
+          <p class="mt-4 text-muted">Sur votre propre carnet, retrouvez vos textes en cours et vos lectures enregistrées.</p>
+          <div class="mt-5 flex flex-wrap gap-2" id="shelves" role="group" aria-label="Vos listes privées">
+            <button type="button" class="button" data-shelf="drafts" aria-pressed="true">Brouillons</button>
+            <button type="button" class="button" data-shelf="history" aria-pressed="false">Historique</button>
+            <button type="button" class="button" data-shelf="bookmarks" aria-pressed="false">Favoris</button>
+          </div>
+          <ul class="mt-6" id="shelf" aria-live="polite"></ul>
+          <button type="button" class="text-button mt-4" id="clear-history" hidden>Effacer mon historique</button>
+          <h3 class="mt-10 border-t border-line pt-5 font-sans text-help font-normal text-muted">Lectorat · tendances globales sur 30 jours</h3>
+          <dl class="mt-4 grid gap-4 sm:grid-cols-3" id="stats"></dl>
+          <p class="help mt-4">Aucune liste de lecteurs, aucun suivi individuel. Ces repères restent privés.</p>
+          <p class="help mt-4" id="trends"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <template id="tpl-identity">
+    <p class="kicker">Carnet public</p>
+    {{{avatar}}}
+    <p class="font-serif text-display font-medium wrap-anywhere">{{name}}</p>
+    <p class="help">@{{username}}</p>
+    <p class="wrap-anywhere">{{bio}}</p>
+    <p class="help"><span id="posts-count">{{posts}}</span> · Sur Feuillet depuis {{since}}</p>
+    <p class="help"><span id="followers-count">{{followers}}</span> · {{following}}</p>
+    <button type="button" class="button button--primary button--wide" id="follow" hidden>Suivre gratuitement</button>
+    <p class="help" id="follow-help" hidden>Ses prochains textes apparaîtront dans votre fil Abonnements.</p>
+    <a class="button button--wide" id="edit-profile" href="/settings.html" hidden>Modifier mon profil</a>
+    <p class="help">{{{topics}}}</p>
+  </template>
+  <template id="tpl-shelf-item">
+    <li class="flex flex-col items-start gap-2 border-b border-line py-5">
+      <p class="help">{{hint}}</p>
+      <h3 class="text-title wrap-anywhere">{{title}}</h3>
+      <a class="button button--small" href="{{url}}" aria-label="{{action}} : {{title}}">{{action}}</a>
+    </li>
+  </template>
+  <template id="tpl-stat">
+    <div class="flex flex-col-reverse"><dt class="help">{{label}}</dt><dd>{{value}}</dd></div>
+  </template>
+  <!-- include: site-footer -->
+</body>
+</html>
