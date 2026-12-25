@@ -279,6 +279,7 @@ Les sections précédentes décrivent la conception. Voici ce que les migrations
 | `reading_history` | (`user_id`, `post_id`) | Dernière lecture, visible du lecteur seul | 0003 |
 | `post_views` | (`post_id`, `day`) | Nombre de lectures par jour, **sans identité** | 0003 |
 | `reports` | `id` | Signalement d'un article **ou** d'un commentaire | 0004 |
+| `signup_requests` | `id` (celui du compte) | Demande de carnet en attente de validation | 0005 |
 
 `posts` reçoit aussi deux colonnes calculées par la base : `reading_minutes` et `search` (recherche plein texte en français, sans accents).
 

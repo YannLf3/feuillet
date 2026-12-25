@@ -166,11 +166,11 @@ export const createFakeNeon = async (origin) => {
     console.log(`E-mail pour ${mail.to} — ${mail.subject} : ${mail.text}`);
   });
 
-  /** Crée un compte confirmé et son profil, avec les droits de la personne. */
+  /** Crée un compte confirmé et son profil, sans passer par la validation d'un admin. */
   const addUser = async ({ email, password, username, display_name: name }) => {
     await auth.api.signUpEmail({ body: { email, password, name } });
     const { rows: [{ id }] } = await db.query('update neon_auth."user" set "emailVerified" = true where email = $1 returning id', [email]);
-    await as(db, id, 'insert into public.profiles (username, display_name) values ($1, $2)', [username, name]);
+    await db.query('insert into public.profiles (id, username, display_name) values ($1, $2, $3)', [id, username, name]);
     return id;
   };
 

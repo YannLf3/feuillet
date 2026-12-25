@@ -29,6 +29,7 @@ const MESSAGES = {
   23505: { message: 'Cet élément existe déjà.' },
   23514: { message: 'Une valeur ne respecte pas les règles de Feuillet.' },
   42501: { message: 'Vous n’avez pas le droit d’effectuer cette action.' },
+  P0002: { message: 'Cette demande n’est plus en attente.' },
   PGRST116: { message: 'Contenu introuvable.' },
   PGRST301: { message: 'Votre session a expiré. Reconnectez-vous.' },
   INVALID_EMAIL_OR_PASSWORD: { message: 'E-mail ou mot de passe incorrect.' },

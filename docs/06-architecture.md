@@ -94,16 +94,19 @@ sequenceDiagram
   U->>F: recopie le code
   F->>A: POST /email-otp/verify-email
   F->>A: ouvre la session, reçoit cookie + JWT
-  F->>DB: INSERT profiles (username, display_name) avec le JWT
-  DB->>DB: id = auth.uid() · role = member, par DEFAULT
+  F->>DB: INSERT signup_requests (username, display_name) avec le JWT
+  DB->>DB: id = auth.uid(), par DEFAULT
   alt pseudo pris entre-temps
     DB-->>F: 23505 · la personne en choisit un autre
   else tout est valide
-    DB-->>F: carnet ouvert
+    DB-->>F: demande en attente
   end
+  actor M as Administrateur
+  M->>DB: approve_signup(id)
+  DB->>DB: la demande devient un profil, role = member
 ```
 
-Points clés : `id` et `role` sont absents du `GRANT INSERT`, donc personne ne crée un profil pour un autre ni un profil admin. Une personne connectée sans profil est ramenée au choix du pseudo. Tant que l'adresse n'est pas confirmée, pas de session, ce qui freine les comptes jetables.
+Points clés : personne n'a `INSERT` sur `profiles`. Seule la fonction `approve_signup`, réservée à l'admin, crée un profil ([ADR 0007](adr/0007-inscriptions-validees.md)). Une personne connectée sans profil est ramenée au choix du pseudo, puis à l'écran d'attente. Tant que l'adresse n'est pas confirmée, pas de session, ce qui freine les comptes jetables.
 
 ### 2.2 Connexion (et renouvellement, déconnexion)
 
@@ -168,14 +171,14 @@ Légende : **✕** = pas de GRANT (refusé dès la couche 1) · **publiés** = `
 | Table | anonymous · SELECT | authenticated · SELECT | INSERT | UPDATE | DELETE | Colonnes figées |
 |---|---|---|---|---|---|---|
 | notes (jouet) | publiques | publiques + les miennes | pour moi | les miennes | ✕ | `owner_id` |
-| `profiles` | tous | tous | le mien | le mien | ✕ (via fonction serveur) | `id`, **`role`**, `avatar_url`, `created_at` |
+| `profiles` | tous | tous | ✕ (via `approve_signup`) | le mien | ✕ (via fonction serveur) | `id`, **`role`**, `avatar_url`, `created_at` |
 | `posts` | publiés | publiés + mes brouillons | pour moi | les miens | les miens · **admin : tous** | `id`, `author_id`, `likes_count`, `comments_count`, `created_at`, `updated_at` |
 | `likes` | ✕ | les miens | pour moi, sur un article publié | ✕ | les miens | toutes (pas d'UPDATE) |
 | `follows` | tous | tous | pour moi (je suis le suiveur) | ✕ | les miens (je suis le suiveur) | toutes (pas d'UPDATE) |
 | `comments` | sur un article publié | sur un article publié | pour moi, sur un article publié | ✕ | les miens · ceux de mes articles · **admin : tous** | toutes (pas d'UPDATE) |
 
 **Pourquoi ces choix :**
-- **`profiles` INSERT** : seuls `username` et `display_name` sont accordés. L'identifiant et le rôle viennent des valeurs par défaut.
+- **`profiles` INSERT ✕** : un admin ouvre chaque carnet. Le rôle vient de la valeur par défaut.
 - **`avatar_url` figé** : seul le serveur l'écrit, après avoir vérifié le fichier.
 - **`role` figé** : il n'apparaît pas dans le `GRANT UPDATE (…)`. C'est la couche 1 qui protège, pas une policy.
 - **`posts` colonnes figées** : `author_id` (on ne « donne » pas son article à un autre), les compteurs (T3 / T4), les dates (`DEFAULT` + T2). `updated_at` est modifié par un trigger `BEFORE UPDATE` : les GRANT par colonne ne contrôlent que ce que **le client** met dans son `SET`, donc T2 fonctionne quand même.
@@ -190,7 +193,6 @@ Légende : **✕** = pas de GRANT (refusé dès la couche 1) · **publiés** = `
 | Table | Verbe | Rôle(s) | `USING` (lignes visées) | `WITH CHECK` (lignes écrites) |
 |---|---|---|---|---|
 | `profiles` | SELECT | anonymous, authenticated | `true` | — |
-| `profiles` | INSERT | authenticated | — | `id = (select auth.uid())` |
 | `profiles` | UPDATE | authenticated | `id = (select auth.uid())` | `id = (select auth.uid())` |
 | `posts` | SELECT | anonymous | `status = 'published'` | — |
 | `posts` | SELECT | authenticated | `status = 'published' OR author_id = (select auth.uid())` | — |
@@ -315,6 +317,7 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 | `reading_history` | ✕ | le mien | ✕ (via `record_read`) | ✕ | le mien |
 | `post_views` | ✕ | ✕ | ✕ (via `record_read`) | ✕ | ✕ |
 | `reports` | ✕ | les miens · admin : tous | pour moi | admin : `status` | ✕ |
+| `signup_requests` | ✕ | la mienne (admin : via `pending_signups`) | pour moi, adresse confirmée, sans profil | ✕ | ✕ (via `approve_signup`, `refuse_signup`) |
 | Bucket `avatars` | par URL publique | par URL publique | ✕ (via `api/avatar.mjs`) | ✕ | ✕ (via `api/avatar.mjs`) |
 
 ### Code serveur
