@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Modération — Feuillet</title>
+  <meta name="description" content="Signalements à examiner.">
+  <meta name="robots" content="noindex">
+  <script type="module" src="/src/pages/moderation.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page py-10 md:py-12" tabindex="-1">
+    <header class="flex flex-col gap-4">
+      <p class="kicker">Modération</p>
+      <h1 class="text-display" id="moderation-title" tabindex="-1">Signalements</h1>
+      <p class="text-muted" id="summary" role="status">Chargement…</p>
+    </header>
+    <ul class="mt-8 max-w-3xl" id="reports"></ul>
+  </main>
+  <template id="tpl-report">
+    <li class="flex flex-col items-start gap-3 border-b border-line py-6" data-report="{{id}}">
+      <p class="kicker">{{kind}} · {{reason}} · {{date}}</p>
+      <h2 class="text-title wrap-anywhere"><a class="link" href="{{url}}">{{title}}</a></h2>
+      <p class="whitespace-pre-line wrap-anywhere">{{content}}</p>
+      <p class="help">Écrit par {{author}} · Signalé par {{reporter}}</p>
+      <p class="help wrap-anywhere">{{details}}</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="button button--small" data-decision="dismissed">Classer sans suite</button>
+        <button type="button" class="button button--small" data-decision="resolved">Marquer comme traité</button>
+        <button type="button" class="button button--small button--danger" data-decision="remove">Supprimer le contenu</button>
+      </div>
+    </li>
+  </template>
+  <dialog class="dialog" id="remove-dialog" aria-labelledby="remove-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="remove-title">Supprimer ce contenu ?</h2>
+      <p class="text-muted">La suppression est définitive et concerne le texte d’une autre personne.</p>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" autofocus>Annuler</button>
+        <button class="button button--danger" value="confirm">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- include: site-footer -->
+</body>
+</html>
