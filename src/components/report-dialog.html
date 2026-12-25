@@ -1,0 +1,23 @@
+<dialog class="dialog" id="report-dialog" aria-labelledby="report-title">
+  <form class="dialog__form" id="report-form" novalidate>
+    <h2 class="text-title" id="report-title">Signaler ce contenu</h2>
+    <p class="help">Les signalements sont examinés par la modération. Ils ne sont pas publics.</p>
+    <label class="field">
+      <span class="field__label">Motif</span>
+      <select class="field__input" name="reason" id="report-reason">
+        <option value="illegal">Contenu illicite</option>
+        <option value="harassment">Harcèlement ou haine</option>
+        <option value="spam">Publicité ou spam</option>
+        <option value="other">Autre motif</option>
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">Précisions (facultatif)</span>
+      <textarea class="field__input field__input--area" name="details" id="report-details" maxlength="500"></textarea>
+    </label>
+    <div class="dialog__actions">
+      <button type="button" class="button" data-close="1">Annuler</button>
+      <button type="submit" class="button button--primary">Envoyer le signalement</button>
+    </div>
+  </form>
+</dialog>
