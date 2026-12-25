@@ -2,7 +2,7 @@
 
 > Ce document n'est pas un avis juridique. À relire avec cnil.fr avant une ouverture au public.
 
-Responsable du traitement : **à compléter** (identité et contact de l'éditeur).
+Responsable du traitement : l'éditeur du site, identifié dans `mentions-legales.html`.
 Sous-traitants : Neon, filiale de Databricks (base de données, authentification, fichiers, stockage à Francfort) et Vercel (hébergement du site, États-Unis).
 
 | Traitement | Finalité | Base légale | Données | Durée | Accès |
@@ -31,6 +31,5 @@ Un seul cookie, posé à la connexion : il porte la session, il est illisible pa
 
 ## Points à traiter avant une ouverture au public
 
-- Compléter l'identité de l'éditeur dans `mentions-legales.html` et `confidentialite.html`.
 - Accepter l'accord de sous-traitance (DPA) de Neon et de Vercel.
 - Confirmer les durées de conservation des journaux auprès des deux hébergeurs.
