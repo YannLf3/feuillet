@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Paramètres — Feuillet</title>
+  <meta name="description" content="Profil, sujets favoris, apparence, données et suppression du compte.">
+  <meta name="robots" content="noindex">
+  <script type="module" src="/src/pages/settings.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page py-10 md:py-12" tabindex="-1">
+    <header class="flex flex-col gap-4">
+      <p class="kicker">Paramètres</p>
+      <h1 class="text-display">Votre compte, vos choix.</h1>
+      <p class="text-muted">Gérez votre carnet et vos données au même endroit.</p>
+    </header>
+
+    <div class="mt-10 grid gap-10 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:gap-16">
+      <nav aria-label="Sections des paramètres">
+        <ul class="flex flex-wrap gap-x-6 text-muted lg:flex-col">
+          <li><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="#profil">Profil</a></li>
+          <li><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="#sujets">Sujets</a></li>
+          <li><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="#apparence">Apparence</a></li>
+          <li><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="#donnees">Confidentialité</a></li>
+          <li><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="#compte">Compte</a></li>
+          <li id="moderation-link" hidden><a class="inline-flex min-h-11 items-center hover:text-ink hover:underline" href="/moderation.html">Modération</a></li>
+        </ul>
+      </nav>
+
+      <div class="flex min-w-0 flex-col gap-14" id="sections">
+        <div class="grid gap-14 xl:grid-cols-2">
+          <form class="panel self-start" id="profil" data-action="profile" novalidate>
+            <h2 class="panel__title">Profil</h2>
+            <div class="flex flex-wrap items-center gap-4">
+              <span id="avatar" class="min-h-16"></span>
+              <label class="button button--small" for="avatar-file">Choisir une photo</label>
+              <input class="sr-only" type="file" id="avatar-file" accept="image/png, image/jpeg, image/webp">
+              <button type="button" class="text-button" id="avatar-clear" hidden>Retirer la photo</button>
+            </div>
+            <div class="field">
+              <label class="field__label" for="display-name">Nom public</label>
+              <input class="field__input" id="display-name" name="display_name" required maxlength="60" autocomplete="name" aria-describedby="display-name-error">
+              <p class="field__error" id="display-name-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="username">Pseudo</label>
+              <input class="field__input" id="username" name="username" required minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-help username-error">
+              <p class="help" id="username-help">Votre carnet public : <span id="username-current">@…</span>. En changer modifie l’adresse de tous vos articles.</p>
+              <p class="field__error" id="username-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="bio">Biographie</label>
+              <textarea class="field__input field__input--area" id="bio" name="bio" maxlength="280" aria-describedby="bio-error"></textarea>
+              <p class="field__error" id="bio-error" role="alert"></p>
+            </div>
+            <button type="submit" class="button button--primary self-start">Enregistrer le profil</button>
+          </form>
+
+          <form class="panel self-start" id="sujets" data-action="topics">
+            <h2 class="panel__title">Sujets favoris</h2>
+            <p class="text-muted">Choisissez vous-même vos centres d’intérêt. Aucun sujet n’est déduit de votre activité.</p>
+            <div id="topics-list" class="min-h-55"></div>
+            <button type="submit" class="button self-start">Enregistrer les sujets</button>
+          </form>
+        </div>
+
+        <form class="panel" id="apparence" data-action="theme">
+          <h2 class="panel__title">Apparence</h2>
+          <fieldset>
+            <legend class="text-muted">Choisissez le thème qui vous convient.</legend>
+            <div class="mt-3 grid sm:grid-cols-3">
+              <label class="choice"><input class="choice__control" type="radio" name="theme" value="light"> Clair</label>
+              <label class="choice"><input class="choice__control" type="radio" name="theme" value="dark"> Sombre</label>
+              <label class="choice"><input class="choice__control" type="radio" name="theme" value="system"> Selon l’appareil</label>
+            </div>
+          </fieldset>
+          <button type="submit" class="button self-start">Enregistrer le thème</button>
+        </form>
+
+        <section class="panel" id="donnees">
+          <h2 class="panel__title">Confidentialité et données</h2>
+          <div class="field">
+            <label class="field__label" for="account-email">E-mail du compte (privé)</label>
+            <input class="field__input" type="email" id="account-email" readonly>
+          </div>
+          <p>Votre e-mail reste privé. Vos articles publiés, votre biographie et vos abonnements sont publics ; vos brouillons, vos favoris et vos lectures sont privés.</p>
+          <p class="text-muted">Stockage essentiel uniquement. Pas de publicité ni de suivi individuel des lecteurs. Les analyses montrent des tendances agrégées.</p>
+          <button type="button" class="button self-start" id="export">Exporter mes données</button>
+          <p class="help">Téléchargez vos articles, votre profil et vos préférences. En savoir plus : <a class="link" href="/confidentialite.html">Confidentialité et RGPD</a>.</p>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel__title">Installer Feuillet (facultatif)</h2>
+          <p class="text-muted">Ajoutez Feuillet à votre écran d’accueil si votre navigateur le permet.</p>
+          <details>
+            <summary class="button">Voir les instructions</summary>
+            <ul class="mt-4 flex list-disc flex-col gap-2 pl-5">
+              <li>iPhone et iPad, dans Safari : bouton Partager, puis « Sur l’écran d’accueil ».</li>
+              <li>Android, dans Chrome : menu ⋮, puis « Installer l’application ».</li>
+              <li>Ordinateur, dans Chrome ou Edge : icône d’installation dans la barre d’adresse.</li>
+            </ul>
+          </details>
+        </section>
+
+        <section class="panel" id="compte">
+          <h2 class="panel__title">Compte</h2>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" class="button" id="logout">Se déconnecter</button>
+            <a class="button" href="/auth.html?mode=recovery&amp;next=/settings.html">Changer le mot de passe</a>
+          </div>
+        </section>
+
+        <form class="panel md:px-6" id="suppression" data-action="removal" novalidate>
+          <h2 class="panel__title">Supprimer le compte</h2>
+          <p>Attention : cette action est définitive.</p>
+          <p class="text-muted">Votre carnet, vos articles, vos brouillons, vos commentaires et vos favoris seront supprimés. Exportez vos données avant de continuer.</p>
+          <label class="choice"><input class="choice__control" type="checkbox" name="understood" value="yes"> Je comprends que la suppression est définitive.</label>
+          <div class="field">
+            <label class="field__label" for="removal-password">Confirmez votre mot de passe</label>
+            <input class="field__input" type="password" id="removal-password" name="password" autocomplete="current-password" aria-describedby="removal-help removal-password-error">
+            <p class="field__error" id="removal-password-error" role="alert"></p>
+          </div>
+          <button type="submit" class="button button--danger button--wide" id="removal-submit" disabled>Supprimer mon compte</button>
+          <p class="help" id="removal-help">Action inactive jusqu’à la confirmation et la saisie du mot de passe. Une dernière confirmation sera demandée.</p>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="removal-dialog" aria-labelledby="removal-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="removal-title">Supprimer votre compte ?</h2>
+      <p class="text-muted">Il n’existe aucun moyen de le récupérer ensuite.</p>
+      <div class="field">
+        <label class="field__label" for="removal-word">Tapez SUPPRIMER pour confirmer</label>
+        <input class="field__input" id="removal-word" autocomplete="off" autocapitalize="characters" autofocus>
+      </div>
+      <div class="dialog__actions">
+        <button class="button" value="cancel">Annuler</button>
+        <button class="button button--danger" value="confirm" id="removal-confirm" disabled>Supprimer définitivement</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="tpl-topic">
+    <label class="choice"><input class="choice__control" type="checkbox" name="topics" value="{{slug}}"> {{label}}</label>
+  </template>
+  <!-- include: site-footer -->
+</body>
+</html>

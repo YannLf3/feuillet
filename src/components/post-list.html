@@ -1,0 +1,39 @@
+<div id="post-list" aria-busy="true">
+  <div id="post-list-items"></div>
+  <div id="post-list-state"></div>
+  <button type="button" class="button button--wide mt-8" id="post-list-more" hidden>Voir plus d’articles</button>
+</div>
+<template id="tpl-post-card">
+  <article class="card" data-post="{{id}}" tabindex="-1" aria-labelledby="post-{{id}}">
+    <a class="card__author" href="{{authorUrl}}">{{authorName}}</a>
+    <h3 class="card__title" id="post-{{id}}"><a href="{{url}}">{{title}}</a></h3>
+    <p class="card__excerpt">{{excerpt}}</p>
+    <p class="meta">{{{topics}}}<time datetime="{{publishedAt}}" title="{{relativeDate}}">{{date}}</time><span>{{readingTime}}</span><span>{{comments}}</span></p>
+    <div class="card__actions">
+      <a class="button" href="{{url}}" aria-label="Lire l’article « {{title}} »">Lire l’article</a>
+      <button type="button" class="button like" data-like="{{id}}" aria-pressed="{{liked}}">{{likes}}</button>
+    </div>
+  </article>
+</template>
+<template id="tpl-post-skeleton">
+  <div class="skeleton" aria-hidden="true">
+    <span class="skeleton__line skeleton__line--short"></span>
+    <span class="skeleton__line skeleton__line--title"></span>
+    <span class="skeleton__line"></span>
+    <span class="skeleton__line skeleton__line--short"></span>
+  </div>
+</template>
+<template id="tpl-state">
+  <div class="state">
+    <h3 class="state__title">{{title}}</h3>
+    <p class="text-muted">{{text}}</p>
+    <a class="button" href="{{url}}">{{action}}</a>
+  </div>
+</template>
+<template id="tpl-error">
+  <div class="state" role="alert">
+    <h3 class="state__title">Le chargement a échoué.</h3>
+    <p class="text-muted">{{text}}</p>
+    <button type="button" class="button" data-retry="1">Réessayer</button>
+  </div>
+</template>

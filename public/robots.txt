@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /write.html
+Disallow: /settings.html
+Disallow: /moderation.html
+Disallow: /api/

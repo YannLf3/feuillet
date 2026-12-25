@@ -1,0 +1,42 @@
+{
+  "name": "feuillet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plateforme d'écriture minimaliste : un carnet public par personne, sans publicité ni pistage.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "local": "node scripts/local.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@neon/postgrest-js": "^0.3.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/markdown": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "aws4fetch": "^1.0.20",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "better-auth": "^1.7.32",
+    "jsdom": "^31.3.0",
+    "kysely": "^0.29.10",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

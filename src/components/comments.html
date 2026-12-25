@@ -1,0 +1,16 @@
+<section class="mt-12" id="comments" aria-labelledby="comments-title">
+            <h2 class="text-title" id="comments-title">Commentaires</h2>
+            <form class="mt-6 flex flex-col items-start gap-4" id="comment-form" novalidate hidden>
+              <div class="field w-full">
+                <label class="field__label" for="comment-body">Votre commentaire</label>
+                <textarea class="field__input field__input--area" id="comment-body" name="body" required placeholder="Partagez votre lecture…" aria-describedby="comment-help comment-body-error"></textarea>
+                <p class="field__foot"><span id="comment-help">Échangeons avec respect. Pas de données personnelles.</span><span id="comment-count">0 / 2 000</span></p>
+                <p class="field__error" id="comment-body-error" role="alert"></p>
+              </div>
+              <button type="submit" class="button button--primary">Publier le commentaire</button>
+            </form>
+            <p class="mt-6 text-muted" id="comment-login" hidden><a class="link" id="comment-login-link" href="/auth.html">Connectez-vous</a> pour commenter cet article.</p>
+            <ul id="comment-list"></ul>
+            <p class="mt-6 text-muted" id="comment-empty" hidden>Aucun commentaire. Le vôtre serait le premier.</p>
+            <button type="button" class="button mt-6" id="comment-more" hidden>Voir la suite des commentaires</button>
+          </section>

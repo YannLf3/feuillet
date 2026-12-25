@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Écrire — Feuillet</title>
+  <meta name="description" content="Écrivez, enregistrez et publiez un article sur votre carnet Feuillet.">
+  <meta name="robots" content="noindex">
+  <script type="module" src="/src/pages/write.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page py-10 md:py-12" tabindex="-1">
+    <form id="editor" novalidate>
+      <header class="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-8">
+        <div class="flex flex-col gap-3">
+          <p class="kicker">Votre carnet</p>
+          <h1 class="text-display">Votre texte</h1>
+          <p class="help" id="save-state" role="status">Brouillon · Pas encore enregistré</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="button" value="save">Enregistrer</button>
+          <button type="button" class="button" id="preview-toggle" aria-pressed="false" aria-controls="preview">Aperçu</button>
+        </div>
+      </header>
+      <p class="message message--danger mt-6" id="editor-message" role="alert"></p>
+
+      <fieldset class="split mt-8" id="editor-fields">
+        <legend class="sr-only">Article</legend>
+        <div class="min-w-0" id="writing">
+          <div class="field">
+            <label class="field__label" for="title">Titre de l’article</label>
+            <input class="field__input field__input--title" id="title" name="title" required minlength="3" maxlength="140" autocomplete="off" aria-describedby="title-error title-count">
+            <p class="field__foot"><span class="field__error" id="title-error" role="alert"></span><span id="title-count">0 / 140</span></p>
+          </div>
+
+          <div id="visual">
+            <div class="toolbar mt-6" id="toolbar" role="toolbar" aria-label="Mise en forme" aria-controls="visual-editor">
+              <select class="toolbar__item bg-canvas" id="block-style" aria-label="Style du paragraphe">
+                <option value="paragraph">Paragraphe</option>
+                <option value="heading2">Titre</option>
+                <option value="heading3">Sous-titre</option>
+                <option value="blockquote">Citation</option>
+                <option value="codeBlock">Code</option>
+              </select>
+              <button type="button" class="toolbar__item" data-command="bold" aria-pressed="false">Gras</button>
+              <button type="button" class="toolbar__item" data-command="italic" aria-pressed="false">Italique</button>
+              <button type="button" class="toolbar__item" data-command="link" aria-pressed="false">Lien</button>
+              <button type="button" class="toolbar__item" data-command="bulletList" aria-pressed="false">Liste</button>
+            </div>
+            <div class="mx-auto mt-10 max-w-2xl">
+              <p class="help mb-4" id="visual-label">Contenu de l’article</p>
+              <div class="prose" id="visual-editor"></div>
+            </div>
+          </div>
+
+          <div class="mt-6 grid gap-6 md:grid-cols-2" id="markdown" hidden>
+            <div class="field">
+              <label class="field__label" for="body">Contenu de l’article, en Markdown</label>
+              <textarea class="field__input field__input--area min-h-96 font-mono text-sm" id="body" name="body" aria-describedby="body-error markdown-help"></textarea>
+              <p class="help" id="markdown-help"># titre, **gras**, *italique*, [lien](https://…), - liste, > citation</p>
+            </div>
+            <div class="prose hidden min-w-0 border-l border-line pl-6 md:block" id="live-preview" aria-label="Aperçu en direct" role="region"></div>
+          </div>
+          <p class="field__error mt-4" id="body-error" role="alert"></p>
+          <p class="help mt-8"><span id="word-count">0 mot</span> · Aucun besoin de syntaxe.</p>
+          <p class="help mt-2">Options avancées · <button type="button" class="text-button" id="mode-toggle">Mode Markdown ›</button></p>
+        </div>
+
+        <div class="min-w-0" id="preview" hidden>
+          <p class="kicker">Aperçu</p>
+          <p class="mt-4 font-serif text-display font-medium wrap-anywhere" id="preview-title"></p>
+          <p class="mt-6 border-b border-line pb-8 font-serif text-xl italic wrap-anywhere" id="preview-excerpt"></p>
+          <div class="prose mt-8" id="preview-body"></div>
+        </div>
+
+        <aside class="flex flex-col gap-6" aria-label="Publication">
+          <section class="panel">
+            <h2 class="panel__title">Publication</h2>
+            <p class="kicker" id="status-label">Brouillon</p>
+            <p class="text-muted" id="status-help">Visible par vous uniquement. Publier rendra ce texte public et gratuit.</p>
+            <div class="field">
+              <label class="field__label" for="topic-1">Sujets (facultatif)</label>
+              <select class="field__input" id="topic-1" name="topics"><option value="">Aucun sujet</option></select>
+              <select class="field__input" id="topic-2" name="topics" aria-label="Second sujet"><option value="">Pas de second sujet</option></select>
+              <p class="help">Deux sujets au maximum.</p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="excerpt">Chapô (facultatif)</label>
+              <textarea class="field__input field__input--area" id="excerpt" name="excerpt" maxlength="280" aria-describedby="excerpt-error excerpt-count"></textarea>
+              <p class="field__foot"><span class="field__error" id="excerpt-error" role="alert"></span><span id="excerpt-count">0 / 280</span></p>
+            </div>
+            <button type="submit" class="button button--primary button--wide" id="publish" value="publish">Publier</button>
+            <button type="submit" class="button button--wide" id="unpublish" value="unpublish" hidden>Repasser en brouillon</button>
+            <a class="button button--wide" id="view-post" href="/" hidden>Voir l’article</a>
+            <p class="help">Après publication, vous pourrez modifier l’article ici.</p>
+            <button type="button" class="button button--danger button--wide" id="remove" hidden>Supprimer l’article</button>
+          </section>
+          <p class="help">Pensez à enregistrer vos modifications avant de quitter cette page.</p>
+        </aside>
+      </fieldset>
+    </form>
+  </main>
+
+  <dialog class="dialog" id="publish-dialog" aria-labelledby="publish-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="publish-title">Publier cet article ?</h2>
+      <p class="text-muted">Il sera visible par tout le monde, gratuitement. Vous pourrez le modifier ou le retirer ensuite.</p>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" autofocus>Annuler</button>
+        <button class="button button--primary" value="confirm">Publier</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="remove-dialog" aria-labelledby="remove-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="remove-title">Supprimer cet article ?</h2>
+      <p class="text-muted">L’article, ses mentions « J’aime » et ses commentaires seront définitivement supprimés.</p>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" autofocus>Annuler</button>
+        <button class="button button--danger" value="confirm">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="link-dialog" aria-labelledby="link-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="link-title">Ajouter un lien</h2>
+      <div class="field">
+        <label class="field__label" for="link-url">Adresse du lien</label>
+        <input class="field__input" type="url" id="link-url" placeholder="https://…" autocomplete="off">
+        <p class="help">Laissez vide pour retirer le lien.</p>
+      </div>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" formnovalidate>Annuler</button>
+        <button class="button button--primary" value="confirm">Valider</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- include: site-footer -->
+</body>
+</html>
