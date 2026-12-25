@@ -34,7 +34,7 @@ const shellKey = (pathname) => {
   return pathname;
 };
 
-/** Réseau d'abord : une page à jour, sinon la dernière copie, sinon la page hors ligne. */
+/** Réseau d'abord : une version à jour, sinon la dernière copie, sinon la page hors ligne. */
 const networkFirst = async (request) => {
   const key = shellKey(new URL(request.url).pathname);
   try {
@@ -50,6 +50,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (request.mode === 'navigate') event.respondWith(networkFirst(request));
-  else if (url.pathname.startsWith('/assets/') || url.pathname === '/theme-init.js') event.respondWith(cacheFirst(request));
+  // theme-init.js n'a pas d'empreinte : servi depuis le cache, il ne serait jamais mis à jour
+  if (request.mode === 'navigate' || url.pathname === '/theme-init.js') event.respondWith(networkFirst(request));
+  else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
 });
