@@ -261,3 +261,35 @@ Règles de passage appliquées :
 | État de l'article | `status` + `published_at` + CHECK | `published_at` seul (`NULL` = brouillon) : moins redondant, mais moins lisible et moins évolutif (ex. ajouter `archived`) |
 | Longueur du slug | ≤ 160 | Aucune RG n'en impose |
 | Avatar | Chemin dans Storage | URL complète (dépend du domaine Supabase) |
+
+---
+
+## 7. Du modèle à la base réelle
+
+Les sections précédentes décrivent la conception. Voici ce que les migrations ajoutent ou changent.
+
+### Tables ajoutées (maquettes et stories du cadrage)
+
+| Table | Clé | Contenu | Migration |
+|---|---|---|---|
+| `topics` | `slug` | Sujets proposés : quotidien, lecture, nature, voyage, poésie | 0003 |
+| `post_topics` | (`post_id`, `topic_slug`) | Sujets d'un article, positions 1 et 2 uniquement | 0003 |
+| `favorite_topics` | (`user_id`, `topic_slug`) | Sujets choisis par un lecteur | 0003 |
+| `bookmarks` | (`user_id`, `post_id`) | Favoris | 0003 |
+| `reading_history` | (`user_id`, `post_id`) | Dernière lecture, visible du lecteur seul | 0003 |
+| `post_views` | (`post_id`, `day`) | Nombre de lectures par jour, **sans identité** | 0003 |
+| `reports` | `id` | Signalement d'un article **ou** d'un commentaire | 0004 |
+
+`posts` reçoit aussi deux colonnes calculées par la base : `reading_minutes` et `search` (recherche plein texte en français, sans accents).
+
+### Changements par rapport au plan
+
+| Prévu | Réalisé | Raison |
+|---|---|---|
+| Index `comments_author_id_idx (author_id)` | `comments_author_created_idx (author_id, created_at)` | Sert aussi à la limite de cinq commentaires par minute |
+| Auteur envoyé par le client | `DEFAULT auth.uid()`, colonne non accordée | Le client ne peut même plus proposer un autre auteur |
+| Slug libre | Figé une fois l'article publié (règle appliquée par l'éditeur) | Un lien partagé ne doit pas casser |
+
+### Compteurs et vie privée
+
+`post_views` ne retient ni lecteur ni adresse. Un membre compte une fois par jour, grâce à son historique. Un visiteur anonyme n'est pas identifiable côté serveur : le navigateur évite les doublons pendant la visite, mais un script peut gonfler le compteur. C'est accepté : ces chiffres sont des tendances, ils ne rémunèrent personne.

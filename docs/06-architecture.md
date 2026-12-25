@@ -285,3 +285,40 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 | Suppression de compte | Fonction serveur : vérifie le JWT, puis supprime `auth.users` → cascade (RG1) | RPC `SECURITY DEFINER` dans un schéma non exposé |
 | `role` lisible | Public | `GRANT SELECT` sans la colonne `role` |
 | Stockage de la session | `localStorage` (défaut de supabase-js) + CSP stricte | Cookies `HttpOnly` via `@supabase/ssr` : il faut un rendu serveur |
+
+---
+
+## 7. De la conception à la réalisation
+
+| Sujet | Conception | Réalisation |
+|---|---|---|
+| En-têtes HTTP | Fichier `_headers` | `netlify.toml`, et une CSP plus stricte : voir [19-exploitation.md](19-exploitation.md) |
+| `GRANT INSERT` sur `posts`, `likes`, `follows`, `comments` | Comprend la colonne de l'auteur | Colonne retirée : la valeur vient de `DEFAULT auth.uid()` |
+| `published_at` | Modifiable par le client | Retirée des GRANT : seul le trigger T5 l'écrit |
+| Suppression du compte | Vérifie le JWT | Vérifie le JWT **et** le mot de passe, puis efface les fichiers d'avatar |
+| CAPTCHA à l'inscription | Prévu | **Non activé** : il ajouterait un tiers. À reconsidérer si du spam apparaît |
+
+### Droits des tables ajoutées
+
+| Table | anon · SELECT | authenticated · SELECT | INSERT | UPDATE | DELETE |
+|---|---|---|---|---|---|
+| `topics` | tous | tous | ✕ | ✕ | ✕ |
+| `post_topics` | articles visibles | articles visibles | mes articles | ✕ | mes articles |
+| `favorite_topics` | ✕ | les miens | pour moi | ✕ | les miens |
+| `bookmarks` | ✕ | les miens | pour moi, article publié | ✕ | les miens |
+| `reading_history` | ✕ | le mien | ✕ (via `record_read`) | ✕ | le mien |
+| `post_views` | ✕ | ✕ | ✕ (via `record_read`) | ✕ | ✕ |
+| `reports` | ✕ | les miens · admin : tous | pour moi | admin : `status` | ✕ |
+| Storage `avatars` | par URL publique | mon dossier | mon dossier | ✕ | mon dossier |
+
+### Code serveur
+
+| Fichier | Route | Rôle |
+|---|---|---|
+| `netlify/functions/account-delete.mjs` | `DELETE /api/account` | Seul endroit où la clé secrète est utilisée |
+| `netlify/functions/rss.mjs` | `/rss.xml` | Flux des articles récents, avec la clé publique |
+| `netlify/edge-functions/post-preview.js` | `/p/*` | Titre et description pour les aperçus de lien, avec la clé publique |
+
+### Code du navigateur
+
+`src/pages/*.js` : une page, un fichier, trois objets `M`, `V`, `C`. `src/components/` : mini-MVC partagés. `src/domain/` : classes `Content`, `Post`, `Comment`, qui valident. `src/lib/` : fonctions sans état de page. Un composant HTML partagé s'insère à la compilation avec `<!-- include: nom -->`.
