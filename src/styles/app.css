@@ -1,0 +1,587 @@
+@import "tailwindcss";
+
+/* Polices auto-hébergées (Fontsource) : aucune adresse IP transmise à un CDN tiers. */
+@import "@fontsource-variable/newsreader/index.css";
+@import "@fontsource-variable/newsreader/wght-italic.css";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+
+/* ------------------------------------------------------------------ *
+ * 1 · PRIMITIFS — seules valeurs de couleur brutes du projet.
+ * Jamais utilisées dans le HTML : on passe toujours par une sémantique.
+ * ------------------------------------------------------------------ */
+:root {
+  --paper-0: oklch(99.2% 0.003 85);
+  --paper-50: oklch(97.5% 0.006 85);
+  --paper-100: oklch(94.8% 0.008 85);
+  --paper-200: oklch(90.5% 0.01 85);
+  --ink-300: oklch(74% 0.01 70);
+  --ink-400: oklch(60% 0.012 70);
+  --ink-500: oklch(52% 0.012 70);
+  --ink-700: oklch(33% 0.01 70);
+  --ink-800: oklch(25.5% 0.008 70);
+  --ink-900: oklch(20% 0.006 70);
+  --ink-950: oklch(15.5% 0.005 70);
+  --vermilion-300: oklch(76% 0.13 40);
+  --vermilion-600: oklch(55% 0.19 35);
+  --moss-300: oklch(79% 0.1 150);
+  --moss-600: oklch(50% 0.11 150);
+  --red-300: oklch(76% 0.12 25);
+  --red-600: oklch(52% 0.19 25);
+}
+
+/* ------------------------------------------------------------------ *
+ * 2 · SÉMANTIQUES — l'intention. Le sombre se contente de les intervertir.
+ * ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+  --canvas: var(--paper-0);
+  --sunken: var(--paper-50);
+  --ink: var(--ink-950);
+  --muted: var(--ink-500);
+  --line: var(--paper-200);
+  --line-strong: var(--ink-400);
+  --accent: var(--vermilion-600);
+  --on-accent: var(--paper-0);
+  --success: var(--moss-600);
+  --danger: var(--red-600);
+}
+
+/* Sombre du système : seulement si l'utilisateur n'a pas épinglé le clair. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: var(--ink-900);
+    --sunken: var(--ink-800);
+    --ink: var(--paper-100);
+    --muted: var(--ink-300);
+    --line: var(--ink-700);
+    --line-strong: var(--ink-400);
+    --accent: var(--vermilion-300);
+    --on-accent: var(--ink-950);
+    --success: var(--moss-300);
+    --danger: var(--red-300);
+  }
+}
+
+/* Sombre épinglé : même bloc, dupliqué volontairement. Une media query et un sélecteur
+   ne se combinent pas en CSS ; la répétition reste plus lisible qu'une astuce. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: var(--ink-900);
+  --sunken: var(--ink-800);
+  --ink: var(--paper-100);
+  --muted: var(--ink-300);
+  --line: var(--ink-700);
+  --line-strong: var(--ink-400);
+  --accent: var(--vermilion-300);
+  --on-accent: var(--ink-950);
+  --success: var(--moss-300);
+  --danger: var(--red-300);
+}
+
+/* ------------------------------------------------------------------ *
+ * 3 · EXPOSITION À TAILWIND — palette par défaut vidée : bg-red-500 n'existe pas.
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+
+  /* Échelle typographique des maquettes. Le titre grandit avec l'écran. */
+  --text-display: clamp(2rem, 1.35rem + 2.8vw, 3.25rem);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-meta: 0.72rem;
+  --text-meta--line-height: 1.125rem;
+  --text-meta--letter-spacing: 0.06em;
+  --text-help: 0.8125rem;
+  --text-help--line-height: 1.25rem;
+
+  --radius-field: 6px;
+}
+
+/* inline : l'utilitaire contient var(--canvas) et suit donc l'interversion partout. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+
+  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+/* ------------------------------------------------------------------ *
+ * 4 · BASE
+ * ------------------------------------------------------------------ */
+@layer base {
+  html {
+    /* L'ancre d'un sommaire ne doit pas coller au bord de la fenêtre. */
+    scroll-padding-top: 1.5rem;
+  }
+
+  body {
+    @apply flex min-h-dvh flex-col bg-canvas font-sans text-base text-ink antialiased;
+  }
+
+  /* Un seul style de focus, visible sur tous les éléments, dans les deux thèmes. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Un titre ou une carte qui reçoit le focus par script n'est pas un contrôle. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  h1, h2, h3 {
+    @apply font-serif font-medium text-balance;
+  }
+
+  /* hidden doit gagner contre les composants qui fixent display. */
+  [hidden] {
+    display: none !important;
+  }
+
+  button, summary, label:has(input) {
+    cursor: pointer;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 5 · COMPOSANTS — BEM ; un modifier ne fait que réassigner des variables privées.
+ * ------------------------------------------------------------------ */
+@layer components {
+  /* Gouttières des maquettes : 16 px sur mobile, 80 px sur grand écran. */
+  .page {
+    @apply mx-auto w-full max-w-[90rem] px-4 md:px-8 xl:px-20;
+  }
+
+  /* Contenu principal et colonne de 352 px. */
+  .split {
+    @apply grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16;
+  }
+
+  /* Surtitre en capitales ; « overline » est déjà un utilitaire Tailwind. */
+  .kicker {
+    @apply font-mono text-meta font-medium text-muted uppercase;
+  }
+
+  .help {
+    @apply text-help text-muted;
+  }
+
+  .link {
+    @apply underline decoration-line-strong underline-offset-4 hover:decoration-accent;
+  }
+
+  /* Lien d'évitement : hors écran jusqu'au focus clavier. */
+  .skip-link {
+    @apply absolute top-2 left-2 z-10 -translate-y-20 rounded-full bg-accent px-4 py-2 font-medium text-on-accent focus:translate-y-0;
+  }
+
+  /* --- Bouton --- */
+  .button {
+    --_bg: transparent;
+    --_fg: var(--ink);
+    --_border: var(--line-strong);
+    --_bg-hover: var(--sunken);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-5 py-2 text-center font-medium;
+    background: var(--_bg);
+    color: var(--_fg);
+    border-color: var(--_border);
+  }
+  .button:hover {
+    background: var(--_bg-hover);
+  }
+  .button:disabled, .button[aria-disabled="true"] {
+    --_bg: var(--sunken);
+    --_bg-hover: var(--sunken);
+    --_fg: var(--muted);
+    --_border: var(--line);
+    cursor: not-allowed;
+  }
+  .button--primary {
+    --_bg: var(--accent);
+    --_fg: var(--on-accent);
+    --_border: var(--accent);
+    --_bg-hover: color-mix(in oklch, var(--accent) 88%, var(--ink));
+  }
+  .button--danger {
+    --_fg: var(--danger);
+    --_border: var(--danger);
+  }
+  .button--small {
+    @apply min-h-9 px-4 py-1 text-help;
+  }
+  .button--wide {
+    @apply w-full;
+  }
+
+  /* Action secondaire en texte (signaler, supprimer un commentaire). */
+  .text-button {
+    @apply inline-flex min-h-6 items-center text-help text-muted underline decoration-line-strong underline-offset-4 hover:text-ink;
+  }
+
+  /* --- « J'aime » : le bouton pressé change de couleur et de libellé --- */
+  .like[aria-pressed="true"] {
+    --_fg: var(--accent);
+    --_border: var(--accent);
+  }
+
+  /* --- Champ de formulaire --- */
+  .field {
+    @apply flex flex-col gap-2;
+  }
+  .field__label {
+    @apply font-medium;
+  }
+  .field__input {
+    --_border: var(--line-strong);
+    @apply min-h-12 w-full rounded-field border bg-canvas px-3 py-2 text-ink placeholder:text-muted;
+    border-color: var(--_border);
+  }
+  .field__input--title {
+    @apply font-serif text-title font-medium;
+  }
+  .field__input--area {
+    @apply min-h-28 resize-y;
+    /* Amélioration progressive : ailleurs, la poignée de redimensionnement suffit. */
+    field-sizing: content;
+  }
+  .field__foot {
+    @apply flex flex-wrap justify-between gap-x-4 text-help text-muted;
+  }
+  .field__error {
+    @apply text-help text-danger;
+  }
+  .field__error:empty {
+    display: none;
+  }
+  /* Erreur posée par le script, ou par le navigateur mais seulement après interaction. */
+  .field__input[aria-invalid="true"], .field__input:user-invalid {
+    --_border: var(--danger);
+  }
+
+  .choice {
+    @apply flex min-h-11 items-center gap-3 font-medium;
+  }
+  .choice__control {
+    @apply size-4 shrink-0;
+    accent-color: var(--accent);
+  }
+
+  /* --- Onglets --- */
+  .tabs {
+    @apply flex overflow-x-auto border-b border-line;
+    scrollbar-width: none;
+  }
+  .tabs__tab {
+    --_fg: var(--muted);
+    --_line: transparent;
+    @apply -mb-px min-h-12 shrink-0 border-b-2 px-3 font-medium hover:text-ink;
+    color: var(--_fg);
+    border-color: var(--_line);
+    /* Le contour de focus passe à l'intérieur : la barre défile et le rognerait. */
+    outline-offset: -2px;
+  }
+  .tabs__tab[aria-selected="true"] {
+    --_fg: var(--accent);
+    --_line: var(--accent);
+  }
+  .tabs--even .tabs__tab {
+    @apply flex-1;
+  }
+
+  /* --- Carte d'article --- */
+  .card {
+    @apply flex flex-col gap-3 border-b border-line py-8;
+  }
+  .card__author {
+    @apply self-start font-mono text-meta font-medium text-muted uppercase hover:text-ink;
+  }
+  .card__title {
+    @apply text-title wrap-anywhere;
+  }
+  .card__title a:hover {
+    @apply underline decoration-accent decoration-2 underline-offset-4;
+  }
+  .card__excerpt {
+    @apply max-w-prose text-muted wrap-anywhere;
+  }
+  .card__actions {
+    @apply mt-1 flex flex-wrap items-center justify-between gap-3;
+  }
+
+  /* Ligne « SUJET · DATE · DURÉE » : le séparateur est décoratif, donc en CSS. */
+  .meta {
+    @apply flex flex-wrap font-mono text-meta font-medium text-muted uppercase;
+  }
+  .meta > *:not(:first-child)::before {
+    content: "·" / "";
+    margin-inline: 0.75em;
+  }
+  .meta a:hover {
+    @apply text-ink underline;
+  }
+
+  /* --- Avatar --- */
+  .avatar {
+    --_size: 2.5rem;
+    @apply inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong font-medium;
+    width: var(--_size);
+    height: var(--_size);
+    font-size: calc(var(--_size) * 0.36);
+  }
+  .avatar--large {
+    --_size: 4rem;
+  }
+  .avatar__image {
+    @apply size-full object-cover;
+  }
+
+  /* --- Bloc de colonne latérale --- */
+  .panel {
+    @apply flex flex-col gap-4 border-b border-line pb-8;
+  }
+  .panel__title {
+    @apply text-title;
+  }
+
+  /* --- Message (statut, erreur, bandeau de brouillon) --- */
+  .message {
+    --_accent: var(--line-strong);
+    @apply rounded-field border border-l-4 bg-sunken px-4 py-3;
+    border-color: var(--_accent);
+  }
+  .message:empty {
+    display: none;
+  }
+  .message--success {
+    --_accent: var(--success);
+  }
+  .message--danger {
+    --_accent: var(--danger);
+  }
+
+  /* Notification brève, annoncée par un lecteur d'écran sans voler le focus. */
+  .notice {
+    @apply fixed inset-x-4 bottom-4 z-10 mx-auto max-w-md;
+  }
+
+  /* --- État vide ou erreur d'une liste --- */
+  .state {
+    @apply flex flex-col items-start gap-4 border-b border-line py-10;
+  }
+  .state__title {
+    @apply text-title;
+  }
+
+  /* --- Squelette : statique par défaut, animé seulement si l'utilisateur l'accepte --- */
+  .skeleton {
+    @apply flex flex-col gap-4 border-b border-line py-8;
+  }
+  .skeleton__line {
+    @apply h-4 rounded-field bg-line;
+  }
+  .skeleton__line--title {
+    @apply h-7 w-2/3;
+  }
+  .skeleton__line--short {
+    @apply w-1/3;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton__line {
+      animation: skeleton 1.4s ease-in-out infinite alternate;
+    }
+  }
+
+  /* --- Boîte de dialogue native --- */
+  .dialog {
+    @apply m-auto w-[min(32rem,calc(100%-2rem))] rounded-field border border-line-strong bg-canvas p-6 text-ink;
+  }
+  .dialog::backdrop {
+    background: color-mix(in oklch, var(--ink-950) 60%, transparent);
+  }
+  .dialog__form {
+    @apply flex flex-col gap-4;
+  }
+  .dialog__actions {
+    @apply mt-2 flex flex-wrap justify-end gap-3;
+  }
+
+  /* --- En-tête du site --- */
+  .site-header {
+    @apply border-b border-line;
+  }
+  .site-header__inner {
+    @apply grid min-h-19 grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 py-3 md:grid-cols-[1fr_auto_1fr];
+  }
+  .site-header__brand {
+    @apply justify-self-start font-serif text-[2rem] leading-tight font-medium italic;
+  }
+  .site-header__nav {
+    @apply order-last col-span-2 flex justify-between text-muted md:order-none md:col-span-1 md:justify-center;
+  }
+  .site-header__link {
+    @apply inline-flex min-h-11 items-center hover:text-ink md:px-4;
+  }
+  .site-header__link[aria-current="page"] {
+    @apply text-ink underline decoration-accent decoration-2 underline-offset-8;
+  }
+  .site-header__action {
+    @apply justify-self-end;
+  }
+  /* Les deux versions sont dans le HTML ; theme-init.js choisit avant le premier rendu. */
+  :root:not([data-session="on"]) .site-header__member,
+  :root[data-session="on"] .site-header__guest {
+    display: none;
+  }
+
+  /* --- Pied de page --- */
+  .site-footer {
+    @apply mt-auto border-t border-line;
+  }
+  .site-footer__inner {
+    @apply flex flex-col gap-2 py-6;
+  }
+  .site-footer__links {
+    @apply flex flex-wrap gap-x-5 text-help text-muted;
+  }
+  .site-footer__links a, .site-footer__links button {
+    @apply inline-flex min-h-8 items-center hover:text-ink hover:underline;
+  }
+
+  /* --- Barre d'outils de l'éditeur --- */
+  .toolbar {
+    @apply flex flex-wrap gap-1 border border-line p-2;
+  }
+  .toolbar__item {
+    --_bg: transparent;
+    --_border: var(--line);
+    @apply min-h-11 border px-3 font-medium;
+    background: var(--_bg);
+    border-color: var(--_border);
+  }
+  .toolbar__item:hover {
+    --_border: var(--line-strong);
+  }
+  .toolbar__item[aria-pressed="true"] {
+    --_bg: var(--sunken);
+    --_border: var(--accent);
+  }
+
+  /* --- Texte long écrit en Markdown --- */
+  .prose {
+    @apply font-serif text-[1.1875rem] leading-[1.7] wrap-anywhere;
+
+    > * + * {
+      margin-top: 1.4em;
+    }
+    h2 {
+      @apply text-[1.75rem] leading-tight;
+      margin-top: 1.6em;
+    }
+    h3, h4, h5, h6 {
+      @apply font-serif text-title font-medium;
+      margin-top: 1.5em;
+    }
+    :is(h2, h3, h4) + * {
+      margin-top: 0.7em;
+    }
+    a {
+      @apply underline decoration-accent decoration-1 underline-offset-4 hover:decoration-2;
+    }
+    ul, ol {
+      padding-left: 1.4em;
+    }
+    ul {
+      list-style: disc;
+    }
+    ol {
+      list-style: decimal;
+    }
+    li + li {
+      margin-top: 0.4em;
+    }
+    li::marker {
+      color: var(--muted);
+    }
+    blockquote {
+      @apply border-l-2 border-accent pl-5 italic;
+    }
+    blockquote > * + * {
+      margin-top: 0.8em;
+    }
+    code {
+      @apply rounded-field bg-sunken px-1.5 py-0.5 font-mono text-[0.85em];
+    }
+    pre {
+      @apply overflow-x-auto rounded-field border border-line bg-sunken p-4 text-base leading-relaxed;
+    }
+    /* Le bloc porte déjà le fond et la marge interne. */
+    pre code {
+      @apply bg-transparent p-0;
+    }
+    hr {
+      @apply mx-auto w-24 border-line-strong;
+      margin-block: 2.5em;
+    }
+    /* Un tableau large défile dans son cadre, jamais dans la page. */
+    table {
+      @apply block max-w-full overflow-x-auto font-sans text-base;
+    }
+    th, td {
+      @apply border border-line px-3 py-2 text-left;
+    }
+    img {
+      @apply h-auto max-w-full;
+    }
+  }
+
+  /* Zone de saisie de l'éditeur visuel (ProseMirror fixe white-space lui-même ailleurs). */
+  .prose .ProseMirror {
+    @apply min-h-80;
+    outline: none;
+    white-space: pre-wrap;
+
+    > * + * {
+      margin-top: 1.4em;
+    }
+  }
+  .prose .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .prose:has(.ProseMirror:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 12px;
+  }
+}
+
+@keyframes skeleton {
+  to { opacity: 0.45; }
+}
+
+/* Fondu entre deux pages du site : amélioration progressive, jamais si le mouvement est réduit. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}

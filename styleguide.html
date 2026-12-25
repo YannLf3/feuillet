@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Guide de style — Feuillet</title>
+  <meta name="description" content="Tous les composants de Feuillet, dans tous leurs états.">
+  <meta name="robots" content="noindex">
+  <script type="module" src="/src/pages/static.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page flex flex-col gap-14 py-10 md:py-12" tabindex="-1">
+    <header class="flex flex-col gap-4">
+      <p class="kicker">Système de design</p>
+      <h1 class="text-display">Guide de style</h1>
+      <p class="text-muted">Chaque composant, dans chacun de ses états. Le bouton du pied de page change de thème.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="sg-colors">
+      <h2 class="panel__title" id="sg-colors">Couleurs sémantiques</h2>
+      <ul class="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <li><span class="mb-2 block h-16 rounded-field border border-line bg-canvas"></span>canvas</li>
+        <li><span class="mb-2 block h-16 rounded-field border border-line bg-sunken"></span>sunken</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-ink"></span>ink</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-muted"></span>muted</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-line"></span>line</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-line-strong"></span>line-strong</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-accent"></span>accent</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-on-accent"></span>on-accent</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-success"></span>success</li>
+        <li><span class="mb-2 block h-16 rounded-field bg-danger"></span>danger</li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="sg-type">
+      <h2 class="panel__title" id="sg-type">Typographie</h2>
+      <p class="font-serif text-display font-medium">Display — Newsreader</p>
+      <p class="font-serif text-title font-medium">Titre — Newsreader</p>
+      <p>Texte courant — Geist</p>
+      <p class="help">Aide — Geist, 13 px</p>
+      <p class="kicker">Surtitre — Geist Mono</p>
+    </section>
+
+    <section class="panel" aria-labelledby="sg-buttons">
+      <h2 class="panel__title" id="sg-buttons">Boutons</h2>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="button button--primary">Principal</button>
+        <button type="button" class="button">Secondaire</button>
+        <button type="button" class="button button--danger">Danger</button>
+        <button type="button" class="button button--small">Petit</button>
+        <button type="button" class="button button--primary" disabled>Inactif</button>
+        <button type="button" class="button like" aria-pressed="false">J’aime · 24</button>
+        <button type="button" class="button like" aria-pressed="true">J’aime · 25 · aimé</button>
+        <button type="button" class="text-button">Action en texte</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sg-fields">
+      <h2 class="panel__title" id="sg-fields">Champs</h2>
+      <div class="grid gap-6 md:grid-cols-2">
+        <div class="field">
+          <label class="field__label" for="sg-ok">Champ normal</label>
+          <input class="field__input" id="sg-ok" placeholder="Exemple…" aria-describedby="sg-ok-help">
+          <p class="help" id="sg-ok-help">Texte d’aide.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-bad">Champ invalide</label>
+          <input class="field__input" id="sg-bad" value="camille@" aria-invalid="true" aria-describedby="sg-bad-error">
+          <p class="field__error" id="sg-bad-error">Saisissez une adresse e-mail valide.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-area">Texte long</label>
+          <textarea class="field__input field__input--area" id="sg-area"></textarea>
+        </div>
+        <div>
+          <label class="choice"><input class="choice__control" type="checkbox" checked> Case cochée</label>
+          <label class="choice"><input class="choice__control" type="checkbox"> Case vide</label>
+          <label class="choice"><input class="choice__control" type="radio" name="sg" checked> Choix unique</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sg-tabs">
+      <h2 class="panel__title" id="sg-tabs">Onglets</h2>
+      <div class="tabs" role="tablist" aria-label="Exemple d’onglets">
+        <button type="button" class="tabs__tab" role="tab" aria-selected="true">Actif</button>
+        <button type="button" class="tabs__tab" role="tab" aria-selected="false" tabindex="-1">Inactif</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="sg-card">
+      <h2 class="panel__title" id="sg-card">Carte, squelette, état vide</h2>
+      <article class="card">
+        <a class="card__author" href="/">Camille Moreau</a>
+        <h3 class="card__title"><a href="/">Un titre d’article</a></h3>
+        <p class="card__excerpt">Un chapô de deux lignes, au plus, pour donner envie d’ouvrir le texte.</p>
+        <p class="meta"><a href="/">Quotidien</a><span>10 octobre 2026</span><span>3 min de lecture</span></p>
+      </article>
+      <div class="skeleton" aria-hidden="true">
+        <span class="skeleton__line skeleton__line--short"></span>
+        <span class="skeleton__line skeleton__line--title"></span>
+        <span class="skeleton__line"></span>
+      </div>
+      <div class="state">
+        <h3 class="state__title">La page est encore blanche.</h3>
+        <p class="text-muted">Votre premier texte peut tenir en trois lignes.</p>
+        <a class="button" href="/write.html">Écrire un article</a>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sg-messages">
+      <h2 class="panel__title" id="sg-messages">Messages et avatars</h2>
+      <p class="message">Brouillon — visible par vous seul.</p>
+      <p class="message message--success">Votre profil est enregistré.</p>
+      <p class="message message--danger">Le chargement a échoué.</p>
+      <p class="flex items-center gap-3"><span class="avatar" aria-hidden="true">CM</span><span class="avatar avatar--large" aria-hidden="true">CM</span></p>
+    </section>
+
+    <section aria-labelledby="sg-prose">
+      <h2 class="panel__title" id="sg-prose">Texte d’article</h2>
+      <div class="prose mt-6 max-w-2xl">
+        <p>Un paragraphe avec un <a href="/">lien</a>, du <strong>gras</strong>, de l’<em>italique</em> et du <code>code</code>.</p>
+        <h3>Un intertitre</h3>
+        <ul><li>Un élément de liste</li><li>Un autre</li></ul>
+        <blockquote><p>Une citation.</p></blockquote>
+        <pre tabindex="0"><code>const bloc = 'de code';</code></pre>
+      </div>
+    </section>
+  </main>
+  <!-- include: site-footer -->
+</body>
+</html>
