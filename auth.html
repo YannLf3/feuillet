@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Connexion — Feuillet</title>
+  <meta name="description" content="Connectez-vous à Feuillet ou créez votre carnet : gratuit, open source, sans publicité.">
+  <script type="module" src="/src/pages/auth.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page grid gap-16 py-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:gap-28" tabindex="-1">
+    <section class="flex flex-col gap-6" id="auth" aria-labelledby="auth-title">
+      <p class="kicker">Ravi de vous retrouver</p>
+      <h1 class="text-display" id="auth-title">Bienvenue sur Feuillet</h1>
+      <p class="text-muted" id="auth-intro">Retrouvez vos auteurs et votre carnet.</p>
+      <div class="tabs tabs--even" id="auth-tabs" role="tablist" aria-label="Connexion ou inscription">
+        <button type="button" class="tabs__tab" role="tab" id="tab-login" data-mode="login" aria-controls="login" aria-selected="true">Connexion</button>
+        <button type="button" class="tabs__tab" role="tab" id="tab-signup" data-mode="signup" aria-controls="signup" aria-selected="false" tabindex="-1">Inscription</button>
+      </div>
+      <p class="message" id="auth-message" role="status"></p>
+
+      <form class="flex flex-col items-start gap-6" id="login" data-panel="login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+        <div class="field w-full">
+          <label class="field__label" for="login-email">Adresse e-mail</label>
+          <input class="field__input" type="email" id="login-email" name="email" required autocomplete="email" placeholder="vous@exemple.fr" aria-describedby="login-email-help login-email-error">
+          <p class="help" id="login-email-help">Votre adresse ne sera jamais publique.</p>
+          <p class="field__error" id="login-email-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="login-password">Mot de passe</label>
+          <input class="field__input" type="password" id="login-password" name="password" required autocomplete="current-password" aria-describedby="login-password-error">
+          <p class="field__error" id="login-password-error" role="alert"></p>
+        </div>
+        <button type="button" class="button" data-reveal="login-password" aria-pressed="false">Afficher le mot de passe</button>
+        <button type="button" class="button" data-mode="forgot">Mot de passe oublié ?</button>
+        <button type="submit" class="button button--primary button--wide">Se connecter</button>
+        <p class="help">Après connexion, vous retrouverez la page que vous consultiez.</p>
+        <div class="flex w-full flex-col gap-4 border-b border-line pt-4 pb-6">
+          <h2 class="text-title">Pas encore de carnet ?</h2>
+          <button type="button" class="button button--wide" data-mode="signup">Passer à l’inscription</button>
+          <p class="help">Votre e-mail, un pseudo, un mot de passe d’au moins 12 caractères et l’acceptation des conditions d’utilisation suffisent pour créer votre carnet.</p>
+        </div>
+      </form>
+
+      <form class="flex flex-col items-start gap-6" id="signup" data-panel="signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+        <div class="field w-full">
+          <label class="field__label" for="signup-email">Adresse e-mail</label>
+          <input class="field__input" type="email" id="signup-email" name="email" required autocomplete="email" placeholder="vous@exemple.fr" aria-describedby="signup-email-help signup-email-error">
+          <p class="help" id="signup-email-help">Votre adresse ne sera jamais publique.</p>
+          <p class="field__error" id="signup-email-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="signup-name">Nom public</label>
+          <input class="field__input" id="signup-name" name="display_name" required maxlength="60" autocomplete="name" aria-describedby="signup-name-error">
+          <p class="field__error" id="signup-name-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="signup-username">Pseudo</label>
+          <input class="field__input" id="signup-username" name="username" required minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signup-username-help signup-username-error">
+          <p class="help" id="signup-username-help">L’adresse de votre carnet : 3 à 24 lettres minuscules, chiffres ou tirets bas.</p>
+          <p class="field__error" id="signup-username-error" role="alert"></p>
+        </div>
+        <div class="field w-full">
+          <label class="field__label" for="signup-password">Mot de passe</label>
+          <input class="field__input" type="password" id="signup-password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="signup-password-help signup-password-error">
+          <p class="help" id="signup-password-help">12 caractères au minimum. Une phrase est plus facile à retenir.</p>
+          <p class="field__error" id="signup-password-error" role="alert"></p>
+        </div>
+        <button type="button" class="button" data-reveal="signup-password" aria-pressed="false">Afficher le mot de passe</button>
+        <div class="field">
+          <div class="choice">
+            <input class="choice__control" type="checkbox" id="signup-terms" name="terms" value="yes" required aria-describedby="signup-terms-error">
+            <span><label for="signup-terms">J’accepte les </label><a class="link" href="/conditions.html">conditions d’utilisation</a>.</span>
+          </div>
+          <p class="field__error" id="signup-terms-error" role="alert"></p>
+        </div>
+        <button type="submit" class="button button--primary button--wide">Créer mon carnet</button>
+      </form>
+
+      <form class="flex flex-col items-start gap-6" id="forgot" data-panel="forgot" novalidate hidden>
+        <div class="field w-full">
+          <label class="field__label" for="forgot-email">Adresse e-mail</label>
+          <input class="field__input" type="email" id="forgot-email" name="email" required autocomplete="email" aria-describedby="forgot-email-error">
+          <p class="field__error" id="forgot-email-error" role="alert"></p>
+        </div>
+        <button type="submit" class="button button--primary button--wide">Recevoir un lien</button>
+        <button type="button" class="button button--wide" data-mode="login">Retour à la connexion</button>
+      </form>
+
+      <form class="flex flex-col items-start gap-6" id="recovery" data-panel="recovery" novalidate hidden>
+        <div class="field w-full">
+          <label class="field__label" for="recovery-password">Nouveau mot de passe</label>
+          <input class="field__input" type="password" id="recovery-password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="recovery-password-help recovery-password-error">
+          <p class="help" id="recovery-password-help">12 caractères au minimum.</p>
+          <p class="field__error" id="recovery-password-error" role="alert"></p>
+        </div>
+        <button type="button" class="button" data-reveal="recovery-password" aria-pressed="false">Afficher le mot de passe</button>
+        <button type="submit" class="button button--primary button--wide">Changer le mot de passe</button>
+      </form>
+    </section>
+
+    <aside class="flex flex-col gap-10 lg:order-first" aria-label="Pourquoi Feuillet">
+      <div class="flex flex-col gap-6">
+        <p class="kicker">Gratuit · Open source</p>
+        <p class="font-serif text-display font-medium text-balance">Un carnet à vous. Un espace pour tous.</p>
+      </div>
+      <section class="panel">
+        <h2 class="panel__title">Simple et gratuit</h2>
+        <p class="text-muted">Lisez, écrivez et suivez des auteurs. Aucun abonnement payant, aucune publicité, aucune connexion par un réseau social.</p>
+      </section>
+      <section class="panel">
+        <h2 class="panel__title">Vos données vous appartiennent</h2>
+        <p class="text-muted">Seul le stockage essentiel à la connexion est utilisé. Aucun pistage publicitaire, aucune recommandation comportementale.</p>
+        <p class="text-muted">Vous pouvez exporter vos données ou supprimer votre compte dans les paramètres, conformément au RGPD.</p>
+        <p class="help"><a class="link" href="/confidentialite.html">Confidentialité</a> · <a class="link" href="/conditions.html">Conditions d’utilisation</a></p>
+      </section>
+    </aside>
+  </main>
+  <!-- include: site-footer -->
+</body>
+</html>
