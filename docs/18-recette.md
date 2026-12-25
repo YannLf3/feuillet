@@ -55,9 +55,9 @@
 | R42 | — | Changer de photo | WebP de 256 px, envoyée dans mon dossier | OK |
 | R43 | — | Choisir le thème sombre | Appliqué et mémorisé | OK |
 | R44 | O3 | Trois personnes écrivent et publient sans aide | Réussi en moins de cinq minutes | À faire |
-| R45 | — | Toutes les pages sur le site en ligne, en rechargement direct | Aucune erreur | À faire |
+| R45 | — | 13 adresses sur le site en ligne, en visiteur et en rechargement direct | Aucune erreur | OK |
 
-**41 cas OK, 4 à faire.**
+**42 cas OK, 3 à faire.** En ligne, les parcours d'un membre connecté restent à rejouer.
 
 ### Anomalies trouvées et corrigées
 
@@ -102,7 +102,7 @@ Un score automatique ne prouve pas l'accessibilité : un outil ne juge ni la cla
 
 - « Avant » : sans compression locale, contrairement à la production. Le gain vient donc à la fois de la correction du CLS et d'une mesure plus réaliste.
 - Éditeur et paramètres : mesurés avec un cache déjà rempli. Leur SEO est bas **volontairement** : ces pages privées sont en `noindex`.
-- À refaire sur le site en ligne.
+- **Site en ligne** (accueil, base encore vide) : performance 96, accessibilité 100, bonnes pratiques 100, SEO 100. Mozilla HTTP Observatory : **A+**, 135 points.
 
 ## 5. Sobriété
 

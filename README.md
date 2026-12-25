@@ -2,7 +2,9 @@
 
 Un carnet public par personne, pour écrire et lire sans publicité, sans pistage et sans abonnement payant.
 
-**État** : application complète, vérifiée en local. Voir la [recette](docs/18-recette.md) pour ce qui reste à contrôler en ligne.
+**Démo** : <https://feuillet-eta.vercel.app>
+
+**État** : application complète, vérifiée en local ; en ligne, seules les pages publiques ont été contrôlées. Voir la [recette](docs/18-recette.md) pour ce qui reste à contrôler en ligne.
 
 ## Fonctionnalités
 
