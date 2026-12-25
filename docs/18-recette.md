@@ -55,11 +55,11 @@
 | R42 | — | Changer de photo, puis la retirer | WebP rangé dans mon dossier, ancien fichier effacé ; un SVG ou un fichier de 400 Ko est refusé | OK |
 | R43 | — | Choisir le thème sombre | Appliqué et mémorisé | OK |
 | R44 | O3 | Trois personnes écrivent et publient sans aide | Réussi en moins de cinq minutes | À faire |
-| R45 | — | 13 adresses sur le site en ligne, en visiteur et en rechargement direct | Aucune erreur | À refaire sur Neon |
+| R45 | — | 13 adresses sur le site en ligne, en visiteur et en rechargement direct | Aucune erreur | OK |
 | R46 | S03 | S'inscrire, fermer l'onglet, puis se connecter | Écran du code, puis choix du pseudo ; toute autre page y ramène | OK |
 | R47 | S04 | Se déconnecter dans un onglet ; fermer la session depuis un autre appareil | L'autre onglet et l'autre appareil repassent en visiteur | OK |
 
-**43 cas OK, 4 à faire.** En ligne, les parcours d'un membre connecté restent à rejouer.
+**44 cas OK, 3 à faire.** En ligne, les parcours d'un membre connecté restent à rejouer.
 
 ### Anomalies trouvées et corrigées
 
