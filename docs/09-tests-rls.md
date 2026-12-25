@@ -57,4 +57,15 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 
 ## 4. Contrôle du projet en ligne
 
-**À faire** une fois le projet Neon créé : relire en visiteur chaque table à travers `/api/rest`, et vérifier que `bookmarks`, `reading_history`, `reports`, `post_views` et l'écriture d'un article sont refusés.
+Requêtes d'un visiteur envoyées à la Data API du projet Neon, le 25 décembre 2026 :
+
+| Requête | Réponse |
+|---|---|
+| Lire `posts`, `profiles`, `comments`, `follows`, `topics` | 200 |
+| Lire `likes`, `bookmarks`, `reading_history`, `reports`, `post_views`, `favorite_topics` | 403, code `42501` |
+| Lire `followed_posts`, `favorite_topic_posts` | 403, code `42501` |
+| Lire `profiles.email` | 400 : la colonne n'existe pas |
+| Insérer un article | 403, code `42501` |
+| Lire `posts` sans jeton | 401 |
+
+**Limite** : les droits d'un membre *connecté* n'ont été rejoués qu'en local, avec les mêmes migrations.

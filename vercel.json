@@ -21,15 +21,15 @@
     },
     {
       "source": "/api/auth/:path*",
-      "destination": "https://auth.a-remplacer.invalid/neondb/auth/:path*"
+      "destination": "https://ep-wild-leaf-bhyklm8b.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/:path*"
     },
     {
       "source": "/api/rest/:path*",
-      "destination": "https://data.a-remplacer.invalid/neondb/rest/v1/:path*"
+      "destination": "https://ep-wild-leaf-bhyklm8b.apirest.c-10.eu-central-1.aws.neon.tech/neondb/rest/v1/:path*"
     },
     {
       "source": "/avatars/:path*",
-      "destination": "https://storage.a-remplacer.invalid/avatars/:path*"
+      "destination": "https://br-restless-pond-bh9jww9m.storage.c-10.eu-central-1.aws.neon.tech/avatars/:path*"
     }
   ],
   "headers": [
