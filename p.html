@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!-- include: head -->
+  <title>Article — Feuillet</title>
+  <meta name="description" content="Un article publié sur Feuillet, des carnets sans publicité.">
+  <script type="module" src="/src/pages/post.js"></script>
+</head>
+<body>
+  <!-- include: site-header -->
+  <main id="contenu" class="page py-8 md:py-12" tabindex="-1">
+    <div id="post" aria-busy="true">
+      <div class="skeleton" aria-hidden="true">
+        <span class="skeleton__line skeleton__line--short"></span>
+        <span class="skeleton__line skeleton__line--title"></span>
+        <span class="skeleton__line"></span>
+        <span class="skeleton__line"></span>
+      </div>
+    </div>
+  </main>
+
+  <template id="tpl-post">
+    <div class="split xl:px-20">
+      <div class="min-w-0">
+        <article class="max-w-2xl">
+          <p class="help mb-6"><a class="link" href="/">← Retour au fil</a>{{{topicLinks}}}</p>
+          <p class="message mb-6" id="draft-banner" hidden>Brouillon — visible par vous seul.</p>
+          <p class="message mb-6" id="offline-banner" hidden>Copie hors ligne, enregistrée lors de votre dernière lecture.</p>
+          <p class="kicker">{{kicker}}</p>
+          <h1 class="mt-4 text-display wrap-anywhere">{{title}}</h1>
+          <div class="mt-6 flex items-center gap-3">
+            {{{avatar}}}
+            <div>
+              <a class="link" href="{{authorUrl}}" rel="author">{{authorName}}</a>
+              <p class="meta">{{{dates}}}<span>{{readingTime}}</span></p>
+            </div>
+            <a class="button button--small ml-auto" id="edit" href="{{editUrl}}" hidden>Modifier</a>
+          </div>
+          <p class="mt-6 border-b border-line pb-8 font-serif text-xl leading-relaxed italic wrap-anywhere" id="excerpt">{{excerpt}}</p>
+          <div class="prose mt-8" id="body">{{{body}}}</div>
+        </article>
+        <div class="max-w-2xl" id="social">
+          <div class="mt-10 flex flex-wrap gap-3 border-t border-line pt-6">
+            <button type="button" class="button like" data-like="{{id}}" aria-pressed="false"></button>
+            <button type="button" class="button" id="bookmark" aria-pressed="false">Enregistrer</button>
+          </div>
+          <!-- include: comments -->
+          <div class="mt-8">
+            <button type="button" class="button" id="report-post">Signaler l’article</button>
+            <p class="help mt-4">Les signalements sont examinés par la modération. Ils ne sont pas publics.</p>
+          </div>
+        </div>
+      </div>
+      <aside class="flex flex-col gap-10" aria-label="À propos de l’article">
+        <section class="panel">
+          <h2 class="panel__title">{{authorName}}</h2>
+          {{{largeAvatar}}}
+          <p class="text-muted wrap-anywhere">{{bio}}</p>
+          <button type="button" class="button button--primary button--wide" id="follow" hidden>Suivre gratuitement</button>
+          <a class="button button--wide" href="{{authorUrl}}">Voir le carnet</a>
+          <p class="help">Sans abonnement payant, sans paywall.</p>
+        </section>
+        <nav class="panel" id="toc" aria-labelledby="toc-title" hidden>
+          <h2 class="panel__title" id="toc-title">Dans cet article</h2>
+          <ul class="flex flex-col gap-2 text-help text-muted" id="toc-list"></ul>
+        </nav>
+      </aside>
+    </div>
+  </template>
+
+  <template id="tpl-missing">
+    <div class="flex flex-col items-start gap-5 py-10">
+      <p class="kicker">Introuvable</p>
+      <h1 class="text-display">Cette page n’existe pas.</h1>
+      <p class="text-muted">L’article a peut-être été retiré par son auteur, ou l’adresse est incomplète.</p>
+      <a class="button button--primary" href="/">Retour au fil</a>
+    </div>
+  </template>
+
+  <template id="tpl-failure">
+    <div class="flex flex-col items-start gap-5 py-10" role="alert">
+      <h1 class="text-display">Le chargement a échoué.</h1>
+      <p class="text-muted">{{text}}</p>
+      <a class="button" href="">Réessayer</a>
+    </div>
+  </template>
+  <template id="tpl-comment">
+    <li class="flex gap-3 border-b border-line py-6" data-comment="{{id}}" tabindex="-1">
+      {{{avatar}}}
+      <div class="min-w-0 flex-1">
+        <p><a class="link" href="{{authorUrl}}">{{author}}</a> · <time class="text-muted" datetime="{{createdAt}}" title="{{fullDate}}">{{date}}</time></p>
+        <p class="mt-2 whitespace-pre-line wrap-anywhere">{{body}}</p>
+        <p class="mt-2 flex gap-4">
+          <button type="button" class="text-button" data-report-comment="{{id}}">Signaler ce commentaire</button>
+          <button type="button" class="text-button" data-remove-comment="{{id}}" data-allowed="{{canRemove}}">Supprimer</button>
+        </p>
+      </div>
+    </li>
+  </template>
+  <dialog class="dialog" id="comment-dialog" aria-labelledby="comment-dialog-title">
+    <form class="dialog__form" method="dialog">
+      <h2 class="text-title" id="comment-dialog-title">Supprimer ce commentaire ?</h2>
+      <p class="text-muted">Il disparaîtra définitivement de la conversation.</p>
+      <div class="dialog__actions">
+        <button class="button" value="cancel" autofocus>Annuler</button>
+        <button class="button button--danger" value="confirm">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- include: report-dialog -->
+  <!-- include: site-footer -->
+</body>
+</html>
