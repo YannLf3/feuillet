@@ -211,6 +211,10 @@
     --_border: var(--line);
     cursor: not-allowed;
   }
+  .button[aria-pressed="true"] {
+    --_bg: var(--sunken);
+    --_border: var(--ink);
+  }
   .button--primary {
     --_bg: var(--accent);
     --_fg: var(--on-accent);
@@ -327,7 +331,7 @@
   .meta {
     @apply flex flex-wrap font-mono text-meta font-medium text-muted uppercase;
   }
-  .meta > *:not(:first-child)::before {
+  .meta > *:not(:last-child)::after {
     content: "·" / "";
     margin-inline: 0.75em;
   }
@@ -388,6 +392,10 @@
   }
 
   /* --- Squelette : statique par défaut, animé seulement si l'utilisateur l'accepte --- */
+  /* Une zone en chargement occupe l'écran : ce qui la suit ne saute pas à l'arrivée du contenu */
+  [aria-busy="true"] {
+    min-height: 100svh;
+  }
   .skeleton {
     @apply flex flex-col gap-4 border-b border-line py-8;
   }
