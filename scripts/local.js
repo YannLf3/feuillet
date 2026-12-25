@@ -1,5 +1,5 @@
-// Site complet en local, sans Supabase ni Netlify : npm run local, puis http://localhost:8888
-// Sert le build avec les en-têtes de netlify.toml (CSP comprise), les réécritures et les fonctions.
+// Site complet en local, sans Supabase ni Vercel : npm run local, puis http://localhost:8888
+// Sert le build avec les en-têtes de vercel.json (CSP comprise), les réécritures et les fonctions.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
@@ -22,27 +22,25 @@ const TYPES = {
 process.env.VITE_SUPABASE_URL = ORIGIN;
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_local';
 process.env.SUPABASE_SECRET_KEY = 'sb_secret_local';
-globalThis.Netlify = { env: { get: (name) => process.env[name] } };
 
 await build({ root: ROOT, logLevel: 'warn', build: { outDir: DIST, emptyOutDir: true } });
 const supabase = await createFakeSupabase(process.env.SUPABASE_SECRET_KEY);
 await seed(supabase);
 
-const [accountDelete, rss, preview] = (await Promise.all([
-  import('../netlify/functions/account-delete.mjs'),
-  import('../netlify/functions/rss.mjs'),
-  import('../netlify/edge-functions/post-preview.js'),
+const [account, rss, post] = (await Promise.all([
+  import('../api/account.mjs'),
+  import('../api/rss.mjs'),
+  import('../api/post.mjs'),
 ])).map((module) => module.default);
 
-const toml = await readFile(join(ROOT, 'netlify.toml'), 'utf8');
-const headers = Object.fromEntries(
-  [...toml.split('for = "/*"')[1].split('[[headers]]')[0].matchAll(/^\s+([\w-]+) = "(.*)"$/gm)]
-    .map(([, name, value]) => [name, value])
-    .filter(([name]) => name !== 'Strict-Transport-Security'));
+const { headers: rules } = JSON.parse(await readFile(join(ROOT, 'vercel.json'), 'utf8'));
+const headers = Object.fromEntries(rules.find(({ source }) => source === '/(.*)').headers
+  .map(({ key, value }) => [key, value])
+  // Sur localhost, HSTS forcerait le navigateur à passer en HTTPS
+  .filter(([key]) => key !== 'Strict-Transport-Security'));
 
-/** Applique les réécritures de netlify.toml. */
+/** Applique les réécritures de vercel.json. */
 const rewrite = (pathname) => {
-  if (/^\/p\/[^/]+\/[^/]+$/.test(pathname)) return '/p.html';
   if (/^\/u\/[^/]+$/.test(pathname)) return '/u.html';
   return pathname === '/' ? '/index.html' : pathname;
 };
@@ -61,11 +59,11 @@ const serveStatic = async (pathname) => {
 
 const route = async (request) => {
   const { pathname } = new URL(request.url);
-  if (pathname === '/api/account') return accountDelete(request);
-  if (pathname === '/rss.xml') return rss(request);
+  if (pathname === '/api/account') return account.fetch(request);
+  if (pathname === '/rss.xml') return rss.fetch(request);
   const fromSupabase = await supabase.handle(request);
   if (fromSupabase) return fromSupabase;
-  if (pathname.startsWith('/p/')) return preview(request, { next: () => serveStatic(pathname) });
+  if (/^\/p\/[^/]+\/[^/]+$/.test(pathname)) return post.fetch(request);
   return serveStatic(pathname);
 };
 
@@ -79,7 +77,7 @@ createServer(async (incoming, outgoing) => {
     return new Response('Erreur', { status: 500 });
   });
   const body = Buffer.from(await response.arrayBuffer());
-  // Netlify compresse les textes : sans cela, les mesures de performance locales seraient faussées
+  // Vercel compresse les textes : sans cela, les mesures de performance locales seraient faussées
   const compress = /text|javascript|json|xml/.test(response.headers.get('Content-Type') ?? '')
     && incoming.headers['accept-encoding']?.includes('gzip');
   outgoing.writeHead(response.status, {

@@ -3,7 +3,7 @@
 > Ce document n'est pas un avis juridique. À relire avec cnil.fr avant une ouverture au public.
 
 Responsable du traitement : **à compléter** (identité et contact de l'éditeur).
-Sous-traitants : Supabase (base de données, authentification, fichiers, stockage à Paris) et Netlify (hébergement du site, États-Unis).
+Sous-traitants : Supabase (base de données, authentification, fichiers, stockage à Paris) et Vercel (hébergement du site, États-Unis).
 
 | Traitement | Finalité | Base légale | Données | Durée | Accès |
 |---|---|---|---|---|---|
@@ -13,7 +13,7 @@ Sous-traitants : Supabase (base de données, authentification, fichiers, stockag
 | Activité du lecteur | Retrouver ses lectures et ses goûts | Exécution du service | « J'aime », favoris, sujets, historique | Jusqu'à leur suppression | Le lecteur |
 | Statistiques | Donner des repères aux auteurs | Hors données personnelles | Nombre de lectures par article et par jour | Vie de l'article | L'auteur, en total |
 | Signalements | Modérer | Obligation légale | Auteur du signalement, motif, précisions | Vie du compte ou du contenu | Modération |
-| Journaux techniques | Sécurité | Intérêt légitime | Adresse IP, requêtes | Fixée par les hébergeurs | Supabase, Netlify |
+| Journaux techniques | Sécurité | Intérêt légitime | Adresse IP, requêtes | Fixée par les hébergeurs | Supabase, Vercel |
 | Sauvegardes | Restaurer après un incident | Intérêt légitime | Schéma `public` | 30 jours | L'éditeur |
 
 ## Exercice des droits
@@ -32,5 +32,5 @@ Aucun cookie, aucune mesure d'audience tierce, aucune ressource tierce hors Supa
 ## Points à traiter avant une ouverture au public
 
 - Compléter l'identité de l'éditeur dans `mentions-legales.html` et `confidentialite.html`.
-- Accepter l'accord de sous-traitance (DPA) de Supabase et de Netlify.
+- Accepter l'accord de sous-traitance (DPA) de Supabase et de Vercel.
 - Confirmer les durées de conservation des journaux auprès des deux hébergeurs.

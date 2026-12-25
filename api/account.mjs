@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { json } from '../lib/http.mjs';
+import { json } from '../server/http.mjs';
 
 /** Un serveur ne garde aucune session : chaque requête repart de zéro. */
 const STATELESS = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -13,7 +13,7 @@ const STATELESS = { auth: { persistSession: false, autoRefreshToken: false } };
  * @param {Request} request - Requête HTTP.
  * @returns {Promise<Response>} Réponse JSON.
  */
-export default async (request) => {
+const handle = async (request) => {
   if (request.method !== 'DELETE') return json(405, { error: 'Méthode non autorisée' }, { Allow: 'DELETE' });
 
   const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
@@ -58,5 +58,4 @@ export default async (request) => {
   }
 };
 
-/** Route publique de la fonction. */
-export const config = { path: '/api/account' };
+export default { fetch: handle };

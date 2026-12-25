@@ -12,7 +12,7 @@ export const escapeXML = (value) => String(value ?? '')
 
 /**
  * Construit un flux RSS 2.0.
- * @param {string} origin - Origine du site, ex. https://feuillet.netlify.app.
+ * @param {string} origin - Origine du site, ex. https://feuillet.vercel.app.
  * @param {{ title: string, excerpt: string|null, slug: string, published_at: string, author: { username: string, display_name: string } }[]} posts - Articles publiés, du plus récent au plus ancien.
  * @returns {string} Document XML.
  */

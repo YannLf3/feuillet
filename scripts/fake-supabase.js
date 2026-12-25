@@ -5,7 +5,7 @@ import { as, createDatabase } from '../tests/database.js';
  * Doublure locale de Supabase, pour essayer l'application sans réseau ni compte réel.
  * Les données passent par une vraie base PostgreSQL (PGlite) avec NOS migrations : GRANT, RLS et
  * triggers sont donc réels. Seule l'API HTTP est imitée, et uniquement ce que l'application utilise.
- * Jamais déployée : elle vit hors de src/ et de netlify/.
+ * Jamais déployée : elle vit hors de src/ et de api/.
  */
 
 /** Vues et fonctions dont les lignes ont la forme d'un article. */

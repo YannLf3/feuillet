@@ -14,13 +14,13 @@ Un carnet public par personne, pour écrire et lire sans publicité, sans pistag
 
 ## Pile technique
 
-HTML, JavaScript natif (MVC) et Tailwind CSS v4, compilés par Vite. Supabase pour la base PostgreSQL, les comptes et les photos. Netlify pour l'hébergement, deux fonctions et une edge function.
+HTML, JavaScript natif (MVC) et Tailwind CSS v4, compilés par Vite. Supabase pour la base PostgreSQL, les comptes et les photos. Vercel pour l'hébergement et trois fonctions.
 
 ```mermaid
 flowchart LR
   N["Navigateur<br/>HTML + JS"] -- "clé publique + jeton" --> S["Supabase<br/>GRANT → RLS → contraintes"]
-  N -- "DELETE /api/account" --> F["Fonction Netlify<br/>clé secrète"] --> S
-  C["Netlify<br/>pages, en-têtes, RSS, aperçus"] --> N
+  N -- "DELETE /api/account" --> F["Fonction Vercel<br/>clé secrète"] --> S
+  C["Vercel<br/>pages, en-têtes, RSS, aperçus"] --> N
 ```
 
 ## Essayer en deux minutes
@@ -41,9 +41,9 @@ Le site est sur <http://localhost:8888>, avec des articles d'exemple. Tout reste
 1. Créer un projet Supabase dans une région européenne.
 2. Exécuter dans l'ordre les fichiers de `supabase/migrations/` dans le SQL Editor.
 3. Copier `.env.example` vers `.env` et le remplir.
-4. Remplacer l'adresse Supabase dans la CSP de `netlify.toml`.
+4. Remplacer l'adresse Supabase dans la CSP de `vercel.json`.
 5. Ajouter `http://localhost:8888/auth.html` aux Redirect URLs de Supabase Auth.
-6. Lancer `npm run dev`.
+6. Lancer `npm run dev` (il faut la CLI Vercel : `npm i -g vercel`).
 
 | Variable | Usage | Publique |
 |---|---|---|
@@ -54,7 +54,7 @@ Le site est sur <http://localhost:8888>, avec des articles d'exemple. Tout reste
 | Commande | Effet |
 |---|---|
 | `npm run local` | Site complet avec une base en mémoire |
-| `npm run dev` | Développement avec Netlify et Supabase |
+| `npm run dev` | Développement avec Vercel et Supabase |
 | `npm test` | Tests des droits et des fonctions |
 | `npm run build` | Build de production dans `dist/` |
 
@@ -64,7 +64,7 @@ La mise en ligne est décrite dans [docs/19-exploitation.md](docs/19-exploitatio
 
 - Chaque droit est garanti par PostgreSQL et prouvé par un test : [docs/09-tests-rls.md](docs/09-tests-rls.md).
 - Le Markdown est nettoyé par DOMPurify ; la CSP n'autorise aucun script en ligne ni domaine tiers hors Supabase.
-- La clé secrète n'existe que dans les fonctions Netlify.
+- La clé secrète n'existe que dans les fonctions Vercel.
 
 ## Documentation
 

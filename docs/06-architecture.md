@@ -24,8 +24,8 @@ flowchart LR
     FRONT <--> LS
   end
 
-  subgraph NETLIFY["Netlify"]
-    CDN["CDN · fichiers statiques<br/>+ en-têtes HTTP (_headers : CSP…)"]
+  subgraph VERCEL["Vercel"]
+    CDN["CDN · fichiers statiques<br/>+ en-têtes HTTP (vercel.json : CSP…)"]
     FN["Fonctions serveur (optionnel)<br/>variable d'env SUPABASE_SECRET_KEY"]
   end
 
@@ -54,7 +54,7 @@ flowchart LR
 | Élément | Où il vit | Public ? | Rôle PostgreSQL obtenu |
 |---|---|---|---|
 | Clé **publishable** `sb_publishable_…` | Bundle JS (variable d'env exposée au front) | **Oui, assumé** | `anon`, ou `authenticated` si un JWT valide l'accompagne |
-| Clé **secret** `sb_secret_…` | Variables d'env Netlify **des fonctions serveur uniquement**. Jamais dans le bundle, jamais dans Git | Non | `service_role` → **BYPASSRLS** |
+| Clé **secret** `sb_secret_…` | Variables d'env Vercel **des fonctions serveur uniquement**. Jamais dans le bundle, jamais dans Git | Non | `service_role` → **BYPASSRLS** |
 | Access token (JWT, ~1 h) | `localStorage`, envoyé dans `Authorization: Bearer …` | Lisible par le JS de la page → **cible d'une XSS** | `authenticated` |
 | Refresh token | `localStorage` | Idem · à usage unique (rotation) | — |
 | Clé de signature des JWT | Chez Supabase uniquement | Non | — |
@@ -245,11 +245,11 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 
 | Menace | Scénario | Parade | Couche |
 |---|---|---|---|
-| **XSS** | Un article contient du HTML ou du JavaScript piégé | Markdown → HTML, puis **DOMPurify** avant tout `innerHTML`. `textContent` pour tout le reste (titres, pseudos, commentaires). **CSP stricte** dans `_headers` (Netlify) : `default-src 'self'; script-src 'self'; connect-src 'self' https://<projet>.supabase.co; img-src 'self' https://<projet>.supabase.co data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`. Enjeu : le JWT est dans le `localStorage`, donc une XSS = **vol de session**. | Front + en-tête HTTP |
+| **XSS** | Un article contient du HTML ou du JavaScript piégé | Markdown → HTML, puis **DOMPurify** avant tout `innerHTML`. `textContent` pour tout le reste (titres, pseudos, commentaires). **CSP stricte** dans `vercel.json` : `default-src 'self'; script-src 'self'; connect-src 'self' https://<projet>.supabase.co; img-src 'self' https://<projet>.supabase.co data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`. Enjeu : le JWT est dans le `localStorage`, donc une XSS = **vol de session**. | Front + en-tête HTTP |
 | **IDOR** | Modifier l'article d'un autre en changeant l'`id` dans la requête | Policy UPDATE / DELETE `USING author_id = (select auth.uid())` : l'article d'un autre est invisible pour la requête, donc 0 ligne modifiée. Le front vérifie qu'une ligne est revenue. Ne **jamais** se fier à un `author_id` envoyé par le client. | RLS |
 | **Élévation de privilège** | Se donner le rôle admin via la console | `role` absent du `GRANT UPDATE` → `permission denied for column role`. Le rôle est lu en base par `private.is_admin()`, **jamais** dans `user_metadata` (que l'utilisateur modifie lui-même via `auth.updateUser`). T1 ne recopie pas de rôle depuis les métadonnées (`DEFAULT 'member'`). Nommer un admin = SQL editor du dashboard uniquement. | GRANT (+ trigger T1) |
 | **Mass assignment** | Envoyer `likes_count: 9999` avec une modification d'article | `likes_count` / `comments_count` absents du `GRANT UPDATE` → **toute** la requête est rejetée (`42501`). Les compteurs ne bougent que via T3 / T4 (`SECURITY DEFINER`) + `CHECK >= 0`. Côté front, envoyer un objet construit champ par champ, jamais le formulaire brut. | GRANT (+ contrainte/trigger) |
-| **Fuite de secret** | La clé secrète se retrouve dans le bundle ou dans Git | Clé secret **uniquement** dans les variables d'env des fonctions Netlify, sans préfixe exposé au bundle (type `VITE_`). `.env` dans `.gitignore` + `.env.example` sans valeurs. Push protection / secret scanning GitHub activés. En cas de fuite : **révoquer et régénérer** la clé dans le dashboard tout de suite (réécrire l'historique Git ne suffit pas, elle a pu être copiée). | Fonction serveur |
+| **Fuite de secret** | La clé secrète se retrouve dans le bundle ou dans Git | Clé secret **uniquement** dans les variables d'env des fonctions Vercel, sans préfixe exposé au bundle (type `VITE_`). `.env` dans `.gitignore` + `.env.example` sans valeurs. Push protection / secret scanning GitHub activés. En cas de fuite : **révoquer et régénérer** la clé dans le dashboard tout de suite (réécrire l'historique Git ne suffit pas, elle a pu être copiée). | Fonction serveur |
 | **Open redirect** | `auth.html?next=https://site-pirate.example` | N'accepter qu'une destination de **même origine** : `let url = new URL(next, location.origin); if (url.origin !== location.origin) url = new URL('/', location.origin);` (bloque aussi `//pirate.example` et `javascript:`). En plus, liste blanche des *Redirect URLs* dans Supabase Auth pour les liens envoyés par email. | Front (+ config Auth) |
 | **Vues trop bavardes** | Une vue renvoie des brouillons en contournant la RLS | Une vue s'exécute par défaut avec les droits de son **propriétaire** (`postgres`, qui contourne la RLS). Créer chaque vue `WITH (security_invoker = true)` pour appliquer la RLS de l'appelant. Vérifier avec le *Security Advisor* (alerte « Security Definer View »). | RLS (+ GRANT sur la vue) |
 | **Spam** | Création de milliers de comptes ou de commentaires | Comptes : confirmation d'email obligatoire + **CAPTCHA** (Turnstile ou hCaptcha) activé dans Supabase Auth + rate limits d'Auth. Commentaires : trigger `BEFORE INSERT` qui refuse au-delà de N commentaires du même auteur sur la dernière minute (index `(author_id, created_at)` utile). Une limite côté front ne sert à rien : elle se contourne. | Contrainte/trigger (+ config Auth) |
@@ -292,7 +292,7 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 
 | Sujet | Conception | Réalisation |
 |---|---|---|
-| En-têtes HTTP | Fichier `_headers` | `netlify.toml`, et une CSP plus stricte : voir [19-exploitation.md](19-exploitation.md) |
+| En-têtes HTTP | Fichier `_headers` | `vercel.json`, et une CSP plus stricte : voir [19-exploitation.md](19-exploitation.md) |
 | `GRANT INSERT` sur `posts`, `likes`, `follows`, `comments` | Comprend la colonne de l'auteur | Colonne retirée : la valeur vient de `DEFAULT auth.uid()` |
 | `published_at` | Modifiable par le client | Retirée des GRANT : seul le trigger T5 l'écrit |
 | Suppression du compte | Vérifie le JWT | Vérifie le JWT **et** le mot de passe, puis efface les fichiers d'avatar |
@@ -315,9 +315,9 @@ grant insert (post_id, author_id, body), delete   on public.comments to authenti
 
 | Fichier | Route | Rôle |
 |---|---|---|
-| `netlify/functions/account-delete.mjs` | `DELETE /api/account` | Seul endroit où la clé secrète est utilisée |
-| `netlify/functions/rss.mjs` | `/rss.xml` | Flux des articles récents, avec la clé publique |
-| `netlify/edge-functions/post-preview.js` | `/p/*` | Titre et description pour les aperçus de lien, avec la clé publique |
+| `api/account.mjs` | `DELETE /api/account` | Seul endroit où la clé secrète est utilisée |
+| `api/rss.mjs` | `/rss.xml` | Flux des articles récents, avec la clé publique |
+| `api/post.mjs` | `/p/*` | Titre et description pour les aperçus de lien, avec la clé publique |
 
 ### Code du navigateur
 

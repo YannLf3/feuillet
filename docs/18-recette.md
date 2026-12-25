@@ -3,7 +3,7 @@
 ## 1. Conditions
 
 - Date : 25 décembre 2026. Version : branche `feat/feuillet`.
-- Environnement : `npm run local`, soit le build de production, les en-têtes de `netlify.toml`, les vraies fonctions et une base PostgreSQL avec les vraies migrations. **L'API d'authentification de Supabase y est simulée** (`scripts/fake-supabase.js`).
+- Environnement : `npm run local`, soit le build de production, les en-têtes de `vercel.json`, les vraies fonctions et une base PostgreSQL avec les vraies migrations. **L'API d'authentification de Supabase y est simulée** (`scripts/fake-supabase.js`).
 - Navigateur : Chrome, piloté par script et par inspection visuelle.
 - Statuts : **OK**, **KO**, **À faire** (exige le site en ligne, un vrai e-mail ou une personne).
 
@@ -100,7 +100,7 @@ Un score automatique ne prouve pas l'accessibilité : un outil ne juge ni la cla
 | Éditeur | 100 | 100 | 100 | 63 |
 | Paramètres | 100 | 100 | 100 | 63 |
 
-- « Avant » : sans compression locale, contrairement à Netlify. Le gain vient donc à la fois de la correction du CLS et d'une mesure plus réaliste.
+- « Avant » : sans compression locale, contrairement à la production. Le gain vient donc à la fois de la correction du CLS et d'une mesure plus réaliste.
 - Éditeur et paramètres : mesurés avec un cache déjà rempli. Leur SEO est bas **volontairement** : ces pages privées sont en `noindex`.
 - À refaire sur le site en ligne.
 
