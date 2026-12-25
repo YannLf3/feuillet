@@ -7,19 +7,25 @@ const HUGO = '00000000-0000-4000-8000-000000000002';
 const TIERS = '00000000-0000-4000-8000-000000000003';
 const ADMIN = '00000000-0000-4000-8000-000000000004';
 const NOBODY = '00000000-0000-4000-8000-00000000000a';
+const OTHER = '00000000-0000-4000-8000-00000000000b';
+const UNVERIFIED = '00000000-0000-4000-8000-00000000000c';
 
 let db;
 let published;
 let draft;
 
-/** Neon Auth crée le compte, puis la personne crée son profil avec ses propres droits. */
-const createAccount = (id) => db.query(
-  'insert into neon_auth."user" (id, name, email) values ($1::uuid, $1::text, $1::text)', [id]);
-const createProfile = (id, username) => as(db, id,
-  'insert into public.profiles (username, display_name) values ($1, $1) returning id, username, role', [username]);
+/** Neon Auth crée le compte, la personne demande un carnet, puis l'admin l'ouvre. */
+const createAccount = (id, isVerified = true) => db.query(
+  'insert into neon_auth."user" (id, name, email, "emailVerified") values ($1::uuid, $1::text, $1::text, $2)', [id, isVerified]);
+const askNotebook = (id, username) => as(db, id,
+  'insert into public.signup_requests (username, display_name) values ($1, $1) returning id', [username]);
+const approve = (user, id) => as(db, user, 'select public.approve_signup($1)', [id]);
+const refuse = (user, id) => as(db, user, 'select public.refuse_signup($1)', [id]);
+const pendingFor = (user) => as(db, user, 'select * from public.pending_signups()');
 const signUp = async (id, username) => {
   await createAccount(id);
-  return createProfile(id, username);
+  await askNotebook(id, username);
+  await approve(ADMIN, id);
 };
 const insertPost = async (user, slug, status = 'published') => (await as(db, user,
   `insert into public.posts (title, body, slug, status)
@@ -31,28 +37,31 @@ const refused = (query, code) => expect(query).rejects.toMatchObject({ code });
 
 beforeAll(async () => {
   db = await createDatabase();
+  // Le premier admin est nommé à la main par le propriétaire de la base
+  await createAccount(ADMIN);
+  await db.query(`insert into public.profiles (id, username, display_name, role) values ($1, 'admin', 'admin', 'admin')`, [ADMIN]);
   await signUp(INES, 'ines');
   await signUp(HUGO, 'hugo');
   await signUp(TIERS, 'tiers');
-  await signUp(ADMIN, 'admin');
-  await db.query(`update public.profiles set role = 'admin' where id = $1`, [ADMIN]);
   published = await insertPost(HUGO, 'publie');
   draft = await insertPost(HUGO, 'brouillon', 'draft');
 }, 60_000);
 
 describe('inscription et profils', () => {
-  it('T01 crée le profil sous sa propre identité, en simple membre', async () => {
+  it('T01 n’ouvre un carnet que par une demande acceptée, en simple membre', async () => {
     const [profile] = await as(db, null, 'select username, role from public.profiles where id = $1', [INES]);
     expect(profile).toEqual({ username: 'ines', role: 'member' });
-    await refused(as(db, INES, `insert into public.profiles (id, username, display_name) values ($1, 'faux', 'Faux')`, [NOBODY]), '42501');
-    await refused(as(db, INES, `insert into public.profiles (username, display_name, role) values ('faux', 'Faux', 'admin')`), '42501');
+    await createAccount(NOBODY);
+    await refused(as(db, NOBODY, `insert into public.profiles (username, display_name) values ('faux', 'Faux')`), '42501');
     await refused(as(db, null, `insert into public.profiles (username, display_name) values ('faux', 'Faux')`), '42501');
   });
-  it('T02 refuse un pseudo pris ou invalide, et un second profil', async () => {
-    await createAccount(NOBODY);
-    await refused(createProfile(NOBODY, 'ines'), '23505');
-    await refused(createProfile(NOBODY, 'Pas Bon'), '23514');
-    await refused(createProfile(INES, 'ines_bis'), '23505');
+  it('T02 refuse une demande au pseudo invalide ou déjà demandé, et celle d’un membre', async () => {
+    await refused(askNotebook(NOBODY, 'Pas Bon'), '23514');
+    await refused(askNotebook(INES, 'ines_bis'), '42501');
+    await askNotebook(NOBODY, 'attente');
+    await refused(askNotebook(NOBODY, 'encore'), '23505');
+    await createAccount(OTHER);
+    await refused(askNotebook(OTHER, 'attente'), '23505');
   });
   it('T03 refuse de changer son rôle', () => refused(
     as(db, INES, `update public.profiles set role = 'admin' where id = $1`, [INES]), '42501'));
@@ -62,6 +71,56 @@ describe('inscription et profils', () => {
   it('T05 réserve l’avatar au serveur, rangé dans le dossier de son propriétaire', async () => {
     await refused(as(db, INES, 'update public.profiles set avatar_url = $1 where id = $2', [`${INES}/a.webp`, INES]), '42501');
     await refused(db.query('update public.profiles set avatar_url = $1 where id = $2', [`${HUGO}/a.webp`, INES]), '23514');
+  });
+});
+
+describe('demandes d’inscription', () => {
+  it('T28 ne montre une demande qu’à son auteur, et la file avec les adresses qu’à l’admin', async () => {
+    const own = 'select id from public.signup_requests';
+    expect(await as(db, NOBODY, own)).toEqual([{ id: NOBODY }]);
+    expect(await as(db, OTHER, own)).toHaveLength(0);
+    await refused(as(db, null, own), '42501');
+    expect(await pendingFor(ADMIN)).toMatchObject([{ id: NOBODY, username: 'attente', email: NOBODY }]);
+    await refused(pendingFor(NOBODY), '42501');
+    await refused(pendingFor(INES), '42501');
+    await refused(pendingFor(null), '42501');
+  });
+  it('T29 ne laisse personne accepter ou refuser à la place de l’admin', async () => {
+    await refused(approve(NOBODY, NOBODY), '42501');
+    await refused(approve(INES, NOBODY), '42501');
+    await refused(approve(null, NOBODY), '42501');
+    await refused(refuse(INES, NOBODY), '42501');
+    await refused(as(db, OTHER, `insert into public.signup_requests (id, username, display_name) values ($1, 'vol', 'Vol')`, [INES]), '42501');
+    await refused(as(db, NOBODY, `update public.signup_requests set username = 'x_x'`), '42501');
+  });
+  it('T30 ne laisse rien écrire à un compte en attente', async () => {
+    await refused(insertPost(NOBODY, 'trop-tot'), '23503');
+    await refused(as(db, NOBODY, 'insert into public.follows (following_id) values ($1)', [HUGO]), '23503');
+    await refused(as(db, NOBODY, `insert into public.comments (post_id, body) values ($1, 'x')`, [published.id]), '23503');
+  });
+  it('T31 n’accepte pas un pseudo pris entre-temps, puis ouvre le carnet et vide la file', async () => {
+    await as(db, TIERS, `update public.profiles set username = 'attente' where id = $1`, [TIERS]);
+    await refused(approve(ADMIN, NOBODY), '23505');
+    expect(await pendingFor(ADMIN)).toHaveLength(1);
+    await as(db, TIERS, `update public.profiles set username = 'tiers' where id = $1`, [TIERS]);
+    await approve(ADMIN, NOBODY);
+    expect(await as(db, null, 'select username, role from public.profiles where id = $1', [NOBODY]))
+      .toEqual([{ username: 'attente', role: 'member' }]);
+    expect(await pendingFor(ADMIN)).toHaveLength(0);
+    await refused(approve(ADMIN, NOBODY), 'P0002');
+  });
+  it('T32 efface le compte refusé, jamais celui d’un membre', async () => {
+    const account = (id) => db.query('select 1 from neon_auth."user" where id = $1', [id]);
+    await askNotebook(OTHER, 'autre');
+    await refuse(ADMIN, OTHER);
+    expect((await account(OTHER)).rows).toHaveLength(0);
+    await refused(refuse(ADMIN, INES), 'P0002');
+    expect((await account(INES)).rows).toHaveLength(1);
+  });
+  it('T33 ne montre pas la demande d’une adresse non confirmée', async () => {
+    await createAccount(UNVERIFIED, false);
+    await refused(askNotebook(UNVERIFIED, 'pas_confirme'), '42501');
+    expect(await pendingFor(ADMIN)).toHaveLength(0);
   });
 });
 
