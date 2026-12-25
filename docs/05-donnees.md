@@ -7,7 +7,7 @@
 - Tables imposées : `profiles`, `posts`, `likes`, `follows`, `comments` (snake_case, au pluriel).
 - Longueurs : `char_length()` compte des **caractères** (un emoji = 1), pas des octets.
 - Toutes les dates : `timestamptz NOT NULL DEFAULT now()` (RG13).
-- Toutes les FK « utilisateur » pointent vers `profiles(id)`, pas vers `auth.users(id)`. Une seule porte d'entrée, et la suppression descend en chaîne : `auth.users → profiles → posts / likes / follows / comments`.
+- Toutes les FK « utilisateur » pointent vers `profiles(id)`, pas vers `neon_auth."user"(id)`. Une seule porte d'entrée, et la suppression descend en chaîne : `neon_auth."user" → profiles → posts / likes / follows / comments`.
 - Rappel PostgreSQL : un `CHECK` dont le résultat est `NULL` **passe**. Donc `CHECK (char_length(bio) <= 280)` accepte une bio `NULL` sans rien ajouter.
 
 ---
@@ -18,11 +18,11 @@
 
 | Colonne | Type | Contraintes | RG |
 |---|---|---|---|
-| `id` | `uuid` | PK · FK → `auth.users(id)` `ON DELETE CASCADE` · pas de `DEFAULT` (on reprend l'id du compte) | RG1, RG12 |
+| `id` | `uuid` | PK · FK → `neon_auth."user"(id)` `ON DELETE CASCADE` · `DEFAULT auth.uid()` (l'id du compte connecté) | RG1, RG12 |
 | `username` | `text` | `NOT NULL` · `UNIQUE` · `CHECK (username ~ '^[a-z0-9_]{3,24}$')` | RG2 |
 | `display_name` | `text` | `NOT NULL` · `CHECK (char_length(btrim(display_name)) >= 1 AND char_length(display_name) <= 60)` | RG3 |
 | `bio` | `text` | `NULL` · `CHECK (char_length(bio) <= 280)` | RG3 |
-| `avatar_url` | `text` | `NULL` (chemin dans le bucket Storage `avatars`) | RG3 |
+| `avatar_url` | `text` | `NULL` (chemin dans le bucket `avatars`) | RG3 |
 | `role` | `text` | `NOT NULL DEFAULT 'member'` · `CHECK (role IN ('member', 'admin'))` | RG3 |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | RG3, RG13 |
 
@@ -88,7 +88,7 @@
 
 | # | Nom | Déclenchement | Effet | RG |
 |---|---|---|---|---|
-| T1 | `on_auth_user_created` | `AFTER INSERT ON auth.users` | Insère la ligne `profiles` (`id`, puis `username` et `display_name` lus dans `raw_user_meta_data`). `SECURITY DEFINER`, `search_path = ''`. | RG1 |
+| T1 | *(retiré)* | — | Le profil n'est plus créé par un trigger : la personne l'insère elle-même, voir [ADR 0006](adr/0006-neon.md). | RG1 |
 | T2 | `posts_set_updated_at` | `BEFORE UPDATE ON posts` | `new.updated_at := now()` **seulement si** `title`, `excerpt`, `body` ou `slug` changent | RG7 |
 | T3 | `likes_sync_count` | `AFTER INSERT OR DELETE ON likes` | `UPDATE posts SET likes_count = likes_count ± 1` | RG11 |
 | T4 | `comments_sync_count` | `AFTER INSERT OR DELETE ON comments` | idem sur `comments_count` | RG11 |
@@ -96,7 +96,7 @@
 
 **Pièges anticipés :**
 - **T2 et le mot « éditoriale »** : T3 et T4 font des `UPDATE posts`. Si T2 mettait à jour `updated_at` à chaque UPDATE, un simple « j'aime » ferait passer l'article pour modifié. D'où la condition `(new.title, new.excerpt, new.body, new.slug) IS DISTINCT FROM (old.title, …)`.
-- **T1 et l'atomicité** : si le pseudo manque ou est invalide, l'INSERT dans `profiles` échoue et **toute l'inscription est annulée**. C'est voulu : jamais de compte sans profil. Le front doit envoyer `username` dans `signUp({ options: { data: { username, display_name } } })`.
+- **T1 a disparu avec Supabase** : Neon Auth ne transmet pas le pseudo à la base. Le profil est inséré par la personne connectée ; `id` vaut `auth.uid()` et `role` vaut `member`, deux colonnes qu'elle ne peut pas écrire. Un compte sans profil est possible : il ne peut rien publier.
 - **T3/T4 et les droits** : ils doivent être `SECURITY DEFINER`, car la RLS empêchera un utilisateur de modifier l'article d'un autre. Interdire au client d'écrire directement `likes_count`, `role`, etc. relève de la mission RLS / droits par colonne.
 - `likes_count = likes_count + 1` est atomique au niveau de la ligne, donc pas de compteur faux en cas de « j'aime » simultanés.
 - T5 n'est qu'un confort : c'est le CHECK de RG6 qui garantit l'invariant, que T5 existe ou non.
@@ -108,7 +108,7 @@
 Notation Merise (cardinalités lues **du côté de l'entité** : « un PROFIL écrit 0 à n ARTICLES »).
 
 ```text
-COMPTE_AUTH (1,1) ── POSSÈDE ──────────── (1,1) PROFIL        [auth.users, géré par Supabase]
+COMPTE_AUTH (1,1) ── POSSÈDE ──────────── (1,1) PROFIL        [neon_auth."user", géré par Neon Auth]
 PROFIL      (0,n) ── ÉCRIT ────────────── (1,1) ARTICLE
 PROFIL      (0,n) ── AIME {date} ──────── (0,n) ARTICLE
 PROFIL      (0,n) ── SUIT {date} ──────── (0,n) PROFIL         [réflexive : suiveur / suivi]
@@ -130,7 +130,7 @@ erDiagram
   POSTS    ||--o{ COMMENTS : "reçoit"
 
   PROFILES {
-    uuid id PK "FK auth.users"
+    uuid id PK "FK neon_auth.user"
     text username UK
     text display_name
     text bio "nullable"
@@ -176,7 +176,7 @@ erDiagram
 ## 3. MLD
 
 ```text
-profiles (id PK #→ auth.users.id, username UNIQUE, display_name, bio NULL,
+profiles (id PK #→ neon_auth."user".id, username UNIQUE, display_name, bio NULL,
           avatar_url NULL, role, created_at)
 
 posts    (id PK, #author_id → profiles.id, title, excerpt NULL, body, slug,
@@ -194,7 +194,7 @@ comments (id PK, #post_id → posts.id, #author_id → profiles.id, body, create
 ```
 
 Règles de passage appliquées :
-- **1,1 ↔ 1,1** (compte ↔ profil) : la PK de `profiles` est aussi la FK vers `auth.users`. Une seule colonne garantit « au plus un profil par compte ».
+- **1,1 ↔ 1,1** (compte ↔ profil) : la PK de `profiles` est aussi la FK vers `neon_auth."user"`. Une seule colonne garantit « au plus un profil par compte ».
 - **1,1 ↔ 0,n** (ÉCRIT, RÉDIGE, PORTE SUR) : FK `NOT NULL` du côté 1,1 (`posts.author_id`, `comments.author_id`, `comments.post_id`).
 - **n ↔ n** (AIME, SUIT) : table de jonction avec PK composite, et la donnée portée `{date}` devient la colonne `created_at`.
 - **Réflexive** (SUIT) : deux FK vers la même table, avec des noms de rôle (`follower_id`, `following_id`).
@@ -205,7 +205,7 @@ Règles de passage appliquées :
 
 | RG | Garanti par |
 |---|---|
-| RG1 | `profiles.id` PK + FK → `auth.users` `ON DELETE CASCADE` (au plus un profil) · T1 (au moins un, créé à l'inscription) · `ON DELETE CASCADE` sur toutes les FK vers `profiles` (tout disparaît en chaîne) |
+| RG1 | `profiles.id` PK + FK → `neon_auth."user"` `ON DELETE CASCADE` (au plus un profil) · le site exige un profil avant toute action (au moins un) · `ON DELETE CASCADE` sur toutes les FK vers `profiles` (tout disparaît en chaîne) |
 | RG2 | `profiles.username` `NOT NULL` + `UNIQUE` + `CHECK` regex `^[a-z0-9_]{3,24}$` |
 | RG3 | `display_name` `NOT NULL` + CHECK 1–60 · `bio` CHECK ≤ 280 · `avatar_url` nullable · `role` `CHECK IN` + `DEFAULT 'member'` · `created_at` |
 | RG4 | `posts.author_id` `NOT NULL` + FK → `profiles` |
@@ -260,7 +260,7 @@ Règles de passage appliquées :
 | Chapô vide | `NULL` = pas de chapô | `NOT NULL DEFAULT ''` (une seule représentation du vide) |
 | État de l'article | `status` + `published_at` + CHECK | `published_at` seul (`NULL` = brouillon) : moins redondant, mais moins lisible et moins évolutif (ex. ajouter `archived`) |
 | Longueur du slug | ≤ 160 | Aucune RG n'en impose |
-| Avatar | Chemin dans Storage | URL complète (dépend du domaine Supabase) |
+| Avatar | Chemin dans le bucket | URL complète (dépend de l'hébergeur) |
 
 ---
 

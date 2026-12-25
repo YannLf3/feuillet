@@ -3,7 +3,7 @@
 **Statut** : acceptée.
 
 ## Contexte
-Le navigateur parle directement à l'API Supabase. Tout contrôle écrit dans le front se contourne depuis la console.
+Le navigateur parle directement à l'API de la base. Tout contrôle écrit dans le front se contourne depuis la console.
 
 ## Décision
 Trois couches dans PostgreSQL : GRANT par colonne, RLS par ligne, contraintes et triggers. Les vues sont en `security_invoker`. Les fonctions `security definer` vivent dans le schéma `private`, non exposé.

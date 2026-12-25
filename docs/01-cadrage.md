@@ -10,7 +10,7 @@
 | **Contexte** | Projet d'apprentissage : progresser en conduisant une application complète, et disposer d'un vrai back-office d'écriture. |
 | **Problème** | Il manque une plateforme de blog open source à la fois élégante, sûre et utilisable sans connaissance technique. Les alternatives demandent un abonnement, suivent leurs lecteurs, ou imposent le Markdown. |
 | **Cibles** | Les personnes qui veulent se lancer dans l'écriture et publier gratuitement, et celles qui les lisent. |
-| **Contraintes** | Budget 0 €, emploi du temps universitaire, architecture MVC, Tailwind CSS, Supabase, RGPD, accessibilité WCAG 2.1 AA. |
+| **Contraintes** | Budget 0 €, emploi du temps universitaire, architecture MVC, Tailwind CSS, PostgreSQL avec RLS, RGPD, accessibilité WCAG 2.1 AA. |
 | **Livrables** | L'application en ligne, le dépôt, ce dossier `docs/`, la recette. |
 
 ### Objectifs SMART

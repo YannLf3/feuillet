@@ -2,7 +2,7 @@
 
 ## 1. Méthode
 
-`tests/rls.test.js` applique les **vraies migrations** à une base PostgreSQL en mémoire (PGlite), puis endosse chaque rôle comme le fait Supabase : `set local role`, `request.jwt.claims`. Les tables `auth.users` et `storage.objects` y sont réduites au nécessaire (`tests/database.js`).
+`tests/rls.test.js` applique les **vraies migrations** à une base PostgreSQL en mémoire (PGlite), puis endosse chaque rôle comme le fait Neon : `set local role`, `request.jwt.claims`. Le schéma `neon_auth` et les droits que Neon accorde d'office y sont reproduits (`tests/database.js`) : si une migration oublie de refermer une table, un test échoue.
 
 ```bash
 npm test
@@ -14,11 +14,11 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 
 | ID | Ce que la base garantit | Couche |
 |---|---|---|
-| T01 | L'inscription crée le profil sans croire le rôle envoyé | Trigger |
-| T02 | Un pseudo pris ou invalide annule tout le compte | Contrainte |
+| T01 | Chacun crée son profil, jamais celui d'un autre ni un rôle d'admin | GRANT + RLS |
+| T02 | Un pseudo pris ou invalide et un second profil sont refusés | Contrainte |
 | T03 | Personne ne change son rôle | GRANT |
 | T04 | Personne ne modifie le profil d'un autre | RLS |
-| T05 | Un avatar ne peut pas pointer vers le dossier d'un autre | Contrainte |
+| T05 | Seul le serveur écrit l'avatar, dans le dossier de son propriétaire | GRANT + contrainte |
 | T06 | Les brouillons sont invisibles aux visiteurs et aux autres membres | RLS |
 | T07 | Pas d'IDOR : ni modification ni suppression de l'article d'un autre | RLS |
 | T08 | Pas de mass assignment : compteur, auteur et date refusés | GRANT |
@@ -38,22 +38,23 @@ Dernière exécution : **27 tests sur 27 réussis**, le 25 décembre 2026.
 | T22 | Une lecture par jour et par lecteur connecté, jamais celle de l'auteur | Fonction |
 | T23 | La recherche ignore les accents et les brouillons | Fonction + RLS |
 | T24 | Les signalements sont privés ; seul un admin les traite | RLS |
-| T25 | On n'écrit pas dans le dossier d'avatar d'un autre | RLS Storage |
+| T25 | Personne ne lit les comptes ni les sessions de Neon Auth | GRANT |
 | T26 | Un admin supprime un article et ses commentaires | RLS |
 | T27 | Supprimer un compte efface tout, et corrige les compteurs des autres | Cascade |
 
-## 3. Contrôle du projet en ligne
+## 3. Fonctions serveur
 
-Requêtes anonymes envoyées à l'API du projet Supabase, le 25 décembre 2026 :
+`tests/api.test.js` appelle les vraies fonctions contre la doublure locale de Neon (`scripts/fake-neon.js`). La connexion y passe par Better Auth, la bibliothèque qu'utilise Neon Auth. **6 tests sur 6 réussis.**
 
-| Requête | Réponse |
+| ID | Ce que la fonction garantit |
 |---|---|
-| Lire `posts`, `comments`, `follows`, `topics` | 200 |
-| Lire `bookmarks`, `reading_history`, `reports`, `post_views` | 401, code `42501` |
-| Lire `followed_posts`, `favorite_topic_posts`, `author_stats()` | 401, code `42501` |
-| Lire `profiles.email` | 400 : la colonne n'existe pas |
-| Insérer un article | 401, code `42501` |
+| A01 | La photo est refusée sans session, depuis un autre site ou avec une autre méthode |
+| A02 | Un fichier trop lourd ou qui n'est pas un WebP est refusé |
+| A03 | La photo va dans le dossier de la personne connectée, et l'ancienne est effacée |
+| A04 | Le flux RSS ne contient aucun brouillon |
+| A05 | La suppression est refusée sans session, depuis un autre site ou avec un mauvais mot de passe |
+| A06 | La suppression efface compte, profil et photo, et ignore un identifiant glissé dans le corps |
 
-Security Advisor : une seule remarque, de niveau information. `post_views` a la RLS sans policy : c'est voulu, seules des fonctions contrôlées y accèdent.
+## 4. Contrôle du projet en ligne
 
-**Limite** : les droits d'un membre *connecté* n'ont pas été rejoués en ligne, seulement en local avec les mêmes migrations.
+**À faire** une fois le projet Neon créé : relire en visiteur chaque table à travers `/api/rest`, et vérifier que `bookmarks`, `reading_history`, `reports`, `post_views` et l'écriture d'un article sont refusés.

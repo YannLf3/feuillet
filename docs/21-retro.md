@@ -44,4 +44,4 @@
 | 2 min | Difficultés et apprentissages |
 | 1 min | Suites possibles |
 
-La veille : ouvrir le site pour réveiller Supabase, et préparer `npm run local` en secours.
+La veille : contrôler le site en ligne, et préparer `npm run local` en secours.
