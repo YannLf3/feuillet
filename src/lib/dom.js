@@ -80,7 +80,11 @@ export const clearFieldErrors = (form) => {
  * @returns {void}
  */
 export const setBusy = (button, busy, label = 'Un instant…') => {
+  // Envoi déclenché par script (requestSubmit) : aucun bouton n'est en cause
+  if (!button) return;
   if (busy) button.dataset.label = button.textContent;
   button.disabled = busy;
   button.textContent = busy ? label : button.dataset.label ?? button.textContent;
+  // Désactiver un bouton lui retire le focus : on le lui rend, sauf s'il est déjà ailleurs
+  if (!busy && document.activeElement === document.body) button.focus({ preventScroll: true });
 };

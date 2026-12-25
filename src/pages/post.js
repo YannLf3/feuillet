@@ -34,6 +34,12 @@ const M = {
   async load(pathname) {
     const path = parsePostPath(pathname);
     if (!path) return null;
+    // Sans réseau, supabase-js retente plusieurs secondes : la copie locale s'affiche tout de suite
+    if (!navigator.onLine) {
+      M.post = await readArticle(path.username, path.slug);
+      M.isOffline = Boolean(M.post);
+      if (M.post) return M.post;
+    }
     try {
       M.post = unwrap(await supabase.from('posts')
         .select(`id, title, excerpt, body, slug, status, published_at, updated_at, likes_count, comments_count, reading_minutes,
